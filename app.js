@@ -53,9 +53,10 @@ window.__grade = { normalize, checkBlank, sameValue, gradeForm };   // dùng cho
 const queue = () => store.get("me_queue", []);
 function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
 function nowStr() { const d = new Date(), p = n => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`; }
-function record(kind, title, correct, total, passed) {
-  const rec = { id: uid(), time: nowStr(), name: user, kind, title, correct, total, source: "web" };
+function record(kind, title, correct, total, passed, detail) {
+  const rec = { id: uid(), time: nowStr(), name: user, kind, title, correct, total, source: "web", v: D.version || "" };
   if (passed !== null && passed !== undefined) rec.passed = !!passed;
+  if (detail && detail.length) rec.detail = detail;
   const hist = store.get("me_hist_" + user, []); hist.push(rec); store.set("me_hist_" + user, hist);
   const q = queue(); q.push(rec); store.set("me_queue", q);
   flush();
@@ -74,7 +75,13 @@ async function flush() {
       try {
         const r = await fetch(CFG.APPS_SCRIPT_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body });
         const j = await r.json(); sent = !!(j && j.ok);
-        if (j && !j.ok) console.warn("Máy chủ từ chối:", j.error);
+        if (j && !j.ok) {
+          console.warn("Máy chủ từ chối:", j.error);
+          if (j.error === "da-nop" || j.error === "ngoai-thoi-gian") {   // lỗi vĩnh viễn: bỏ khỏi hàng đợi, ghi lại để báo cho người dùng
+            const rj = store.get("me_rejected", []); rj.push({ id: rec.id, title: rec.title, error: j.error }); store.set("me_rejected", rj);
+            store.set("me_queue", queue().filter(x => x.id !== rec.id)); continue;
+          }
+        }
       } catch (e) {
         try { await fetch(CFG.APPS_SCRIPT_URL, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain;charset=utf-8" }, body }); sent = true; }
         catch (e2) { sent = false; }
@@ -92,6 +99,7 @@ function paintSync() {
   else if (n) { el.textContent = `Chờ gửi ${n} kết quả`; el.className = "wait"; }
   else { el.textContent = "Kết quả đã gửi ✔"; el.className = "ok"; }
   document.getElementById("who").textContent = user ? "👤 " + user : "";
+  const v = document.getElementById("ver"); if (v) v.textContent = "v" + (D.version || "?");
 }
 window.addEventListener("online", flush);
 
@@ -135,13 +143,13 @@ function audioBar(file, text) {
 }
 
 /* ---------------------------------------------------------------- phiếu ghi tin */
-function formBlock(fields) {
+function formBlock(fields, optMap) {
   const rows = [], root = h("div");
   let lastGroup = null;
   fields.forEach(f => {
     if (f.group && f.group !== lastGroup) { root.append(h("div", { class: "group" }, f.group)); lastGroup = f.group; }
     let input, get;
-    const opts = f.options ? (D.distress.options[f.options] || []) : [];
+    const opts = f.options ? ((optMap || D.distress.options)[f.options] || []) : [];
     if (f.kind === "choice") {
       input = h("select", {}, h("option", { value: "" }, "— Chọn —"), opts.map(o => h("option", { value: o }, o)));
       get = () => input.value;
@@ -177,6 +185,116 @@ function formBlock(fields) {
   };
 }
 
+
+/* ---------------------------------------------------------------- ôn tập tháng & kiểm tra quý */
+const SCH = Object.assign({ test_months: [3, 6, 9, 12], open_day: 8, close_day: 10, mode: "schedule", monthly_required: 1 }, D.schedule || {});
+const ROMAN = { 1: "I", 2: "II", 3: "III", 4: "IV" };
+const REVIEW_KIND = "Ôn tập tháng", TEST_KIND = "Kiểm tra quý";
+const today = () => window.__today ? new Date(window.__today + "T12:00:00") : new Date();
+function testWindow(d) {
+  const q = Math.floor(d.getMonth() / 3) + 1, m = d.getMonth() + 1, day = d.getDate();
+  const inWin = SCH.test_months.includes(m) && day >= SCH.open_day && day <= SCH.close_day;
+  const open = SCH.mode === "open" ? true : SCH.mode === "closed" ? false : inWin;
+  let next = null;
+  for (let i = 0; i < 430 && !next; i++) {
+    const x = new Date(d.getFullYear(), d.getMonth(), d.getDate() + i);
+    if (SCH.test_months.includes(x.getMonth() + 1) && x.getDate() === SCH.open_day) next = x;
+  }
+  return { open, quarter: q, year: d.getFullYear(), closeDay: SCH.close_day, month: m, next };
+}
+const fmtDM = (day, m) => `${String(day).padStart(2, "0")}/${String(m).padStart(2, "0")}`;
+function currentReview(d) {
+  const packs = (D.reviews || {}).packs || []; if (!packs.length) return null;
+  const pid = ((D.reviews || {}).schedule || {})[`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`];
+  return packs.find(p => p.id === pid) || packs[d.getMonth() % packs.length];
+}
+const testTitle = (t, y) => `${y} Quý ${ROMAN[t.quarter]} – ${t.title}`;
+const myHist = () => store.get("me_hist_" + user, []);
+const reviewsThisMonth = d => myHist().filter(r => r.kind === REVIEW_KIND && r.time.startsWith(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`)).length;
+const testTaken = title => myHist().find(r => r.kind === TEST_KIND && r.title === title) || store.get("me_rejected", []).find(r => r.title === title && r.error === "da-nop");
+function sample(arr, n) { return n && n > 0 && n < arr.length ? shuffle(arr).slice(0, n) : arr.slice(); }
+function buildQuiz(defn) {
+  const opts = JSON.parse(JSON.stringify(D.distress.options || {})), parts = [];
+  (defn.parts || []).forEach((p, n) => {
+    if (p.type === "lesson") {
+      const l = D.distress.lessons.find(x => x.id === p.id); if (!l) return;
+      parts.push({ title: l.title, strict: false, groups: [{ title: "", audio: l.audio, spoken: null, fields: l.fields }] });
+    } else if (p.type === "spelling") {
+      const st = D.spelling.sets.find(x => x.id === p.set); if (!st) return;
+      parts.push({ title: "Đánh vần – " + st.title, strict: false, groups: sample(st.items, p.count).map((it, i) => ({ title: `Câu ${i + 1}`, audio: "spell_" + it.id + ".mp3", spoken: it.spoken, fields: it.fields })) });
+    } else if (p.type === "match") {
+      const s = setById(p.set); if (!s) return; const name = "_m" + n;
+      opts[name] = shuffle(s.terms.map(x => x.vi));
+      parts.push({ title: "Nối thuật ngữ – " + s.title, strict: s.pass === "all" && !p.count, groups: [{ title: "", audio: null, spoken: null,
+        fields: sample(s.terms, p.count).map(x => ({ label: x.en, kind: "choice", answer: x.vi, options: name })) }] });
+    } else if (p.type === "cloze") {
+      const s = setById(p.set); if (!s || !s.sentences || !s.sentences.length) return; const name = "_c" + n;
+      opts[name] = shuffle(s.terms.map(x => x.en));
+      parts.push({ title: "Đặt từ vào câu – " + s.title, strict: false, groups: [{ title: "", audio: null, spoken: null,
+        fields: sample(s.sentences, p.count).map(x => ({ label: x.text, kind: "choice", answer: x.answer, options: name })) }] });
+    }
+  });
+  return { title: defn.title, pass: defn.pass_percent || 80, options: opts, parts };
+}
+const partFields = p => p.groups.flatMap(g => g.fields);
+function gradeQuiz(q, values) {
+  let correct = 0, total = 0, severe = 0, strictFail = false; const parts = [];
+  q.parts.forEach((p, i) => {
+    const g = gradeForm(partFields(p), values[i], 100);
+    parts.push({ title: p.title, correct: g.correct, total: g.total, results: g.results });
+    correct += g.correct; total += g.total; severe += g.severe;
+    if (p.strict && g.correct !== g.total) strictFail = true;
+  });
+  const percent = total ? Math.round(100 * correct / total) : 0;
+  return { parts, correct, total, severe, percent, passed: percent >= q.pass && severe === 0 && !strictFail,
+    detail: parts.map(p => ({ title: p.title, correct: p.correct, total: p.total })) };
+}
+window.__quiz = { buildQuiz, gradeQuiz, testWindow, partFields };
+
+function quizHome() {
+  stopAudio();
+  const d = today(), win = testWindow(d), pack = currentReview(d), test = D.tests.find(t => t.quarter === win.quarter);
+  const n = reviewsThisMonth(d), need = SCH.monthly_required;
+  const rev = h("div", { class: "card" }, h("h2", {}, `Ôn tập tháng ${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`),
+    pack ? [h("p", {}, `Bài tháng này: ${pack.title} – đã làm ${n} lần (${n >= need ? "đủ yêu cầu ✔" : "chưa đủ yêu cầu"}).`),
+      h("div", { class: "row" }, btn("Làm bài ôn tập", "primary", () => runQuiz(REVIEW_KIND, `${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()} – ${pack.title}`, pack)))]
+      : h("p", { class: "muted" }, "Chưa có bài ôn tập."));
+  const tc = h("div", { class: "card" }, h("h2", {}, `Kiểm tra Quý ${ROMAN[win.quarter]}/${d.getFullYear()}`));
+  if (!test) tc.append(h("p", { class: "muted" }, "Chưa có đề kiểm tra cho quý này."));
+  else {
+    const title = testTitle(test, d.getFullYear()), done = testTaken(title);
+    if (done) tc.append(h("p", {}, done.error ? "Hệ thống ghi nhận bạn đã nộp bài kiểm tra này trước đó." :
+      `Bạn đã nộp lúc ${done.time}: ${done.total ? Math.round(100 * done.correct / done.total) : 0}% – ${done.passed ? "ĐẠT" : "CHƯA ĐẠT"}.`));
+    else if (win.open) tc.append(h("p", {}, `ĐANG MỞ${SCH.mode === "schedule" ? " đến hết ngày " + fmtDM(win.closeDay, win.month) : ""}. ${test.title}. Chỉ được làm một lần.`),
+      h("div", { class: "row" }, btn("Bắt đầu kiểm tra", "primary", () => { if (confirm("Bài kiểm tra chỉ được làm một lần. Bắt đầu ngay?")) runQuiz(TEST_KIND, title, test); })));
+    else tc.append(h("p", { class: "muted" }, `Chưa đến ngày mở. Lần mở tới: ${win.next ? win.next.toLocaleDateString("vi-VN") : "—"}.`));
+  }
+  show(backBtn(home), h("h1", {}, "Ôn tập & Kiểm tra"),
+    h("p", { class: "muted" }, `Ôn tập tối thiểu ${need} lần mỗi tháng. Kiểm tra quý mở từ ngày ${SCH.open_day} đến hết ngày ${SCH.close_day} của tháng ${SCH.test_months.join(", ")}. Phần thu âm NAV làm trên phần mềm máy tính và được chấm riêng.`),
+    rev, tc);
+}
+function runQuiz(kind, title, defn) {
+  const q = buildQuiz(defn); let done = false; const forms = [], out = h("div"), body = [];
+  q.parts.forEach(p => {
+    body.push(h("h2", {}, p.title));
+    p.groups.forEach(g => {
+      const fb = formBlock(g.fields, q.options); forms.push(fb);
+      body.push(h("div", { class: "card", style: "margin:10px 0" }, g.title ? h("b", {}, g.title) : "", g.audio ? audioBar(g.audio, g.spoken) : "", fb.root));
+    });
+  });
+  const main = btn("Nộp bài và chấm điểm", "primary", () => {
+    if (done) return quizHome();
+    stopAudio(); let i = 0; const values = [];
+    q.parts.forEach(p => { let v = []; p.groups.forEach(() => { v = v.concat(forms[i++].values()); }); values.push(v); });
+    const g = gradeQuiz(q, values); i = 0;
+    q.parts.forEach((p, pi) => { let k = 0; p.groups.forEach(gr => { const n = gr.fields.length; forms[i++].mark(g.parts[pi].results.slice(k, k + n)); k += n; }); });
+    out.replaceChildren(banner(g.passed, g.passed ? "ĐẠT" : "CHƯA ĐẠT", `${g.correct}/${g.total} (${g.percent}%)` + (g.severe ? ` · ${g.severe} lỗi nặng` : "") +
+      (g.passed ? "" : ` · cần ≥ ${q.pass}%`)), h("ul", {}, g.parts.map(p => h("li", {}, `${p.title}: ${p.correct}/${p.total}`))));
+    record(kind, title, g.correct, g.total, g.passed, g.detail); done = true; main.textContent = "Về danh sách"; window.scrollTo(0, 0);
+  });
+  show(backBtn(() => { if (!done && !confirm("Thoát bài đang làm?")) return; quizHome(); }), h("h1", {}, title), out, body, h("div", { class: "row" }, main));
+}
+
 /* ---------------------------------------------------------------- màn hình chính */
 function pickName() {
   const inp = h("input", { type: "text", placeholder: "Nhập họ và tên của bạn", autocomplete: "name", maxlength: "60" });
@@ -191,6 +309,12 @@ function pickName() {
     inp, h("div", { class: "row" }, btn("Bắt đầu", "primary", go))));
   inp.focus();
 }
+function reminderText() {
+  const d = today(), win = testWindow(d), pack = currentReview(d), t = D.tests.find(x => x.quarter === win.quarter), a = [];
+  if (pack && reviewsThisMonth(d) < SCH.monthly_required) a.push("Tháng này bạn chưa làm bài ôn tập.");
+  if (t && win.open && !testTaken(testTitle(t, d.getFullYear()))) a.push("📣 Đang mở kiểm tra quý!");
+  return a.length ? a.join(" ") : "Ôn tập mỗi tháng; kiểm tra cuối quý mở từ ngày 8 đến hết ngày 10.";
+}
 function home() {
   stopAudio();
   const tile = (ic, t, d, fn) => h("button", { class: "card tile", onclick: fn }, h("div", { class: "ic" }, ic), h("b", {}, t), h("span", { class: "muted" }, d));
@@ -203,6 +327,7 @@ function home() {
       tile("✍", "Đặt từ vào câu", "Quý II · Chọn từ SMCP hoàn chỉnh câu cấp cứu.", () => cloze("bai11")),
       tile("💬", "Tiếng Anh giao tiếp", "Chào hỏi, giờ giấc, điện thoại, giao ca, thời tiết, phương hướng.", dailyList),
       tile("🎧", "Hội thoại tàu – bờ", "Nghe hội thoại, chép từ còn thiếu.", dictList),
+      tile("🗓", "Ôn tập & Kiểm tra", reminderText(), quizHome),
       tile("📊", "Kết quả của tôi", "Xem các lần làm bài đã lưu.", myResults)));
 }
 
