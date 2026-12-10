@@ -1,1 +1,1 @@
-window.CONFIG = {"APPS_SCRIPT_URL": "DAN-URL-APPS-SCRIPT-VAO-DAY", "TOKEN": "doi-chuoi-nay-cho-trung-voi-Code.gs"};
+window.CONFIG = {"https://script.google.com/macros/s/AKfycbwI0A7sYHhXPkebraYhRt3atvB32-bPdNGKZFTfELK-IbtvLgp9AVKeHytxCb05c-YB/exec", "TOKEN": "Phanthiet@2004"};
