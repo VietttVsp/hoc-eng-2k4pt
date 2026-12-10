@@ -328,7 +328,12 @@ function home() {
       tile("💬", "Tiếng Anh giao tiếp", "Chào hỏi, giờ giấc, điện thoại, giao ca, thời tiết, phương hướng.", dailyList),
       tile("🎧", "Hội thoại tàu – bờ", "Nghe hội thoại, chép từ còn thiếu.", dictList),
       tile("🗓", "Ôn tập & Kiểm tra", reminderText(), quizHome),
-      tile("📊", "Kết quả của tôi", "Xem các lần làm bài đã lưu.", myResults)));
+      tile("🎙", "Thu âm bản tin NAV", "Đọc bản tin, thu âm và nộp bài ngay trên web.", navPage),
+      tile("📽", "Thuyết trình", "Slide đào tạo thuật ngữ, phiên âm, tin cấp cứu.", presentPage),
+      tile("📄", "Đề kiểm tra (Word)", "Tải đề theo quý để làm trong buổi đào tạo.", examsPage),
+      tile("📈", "Báo cáo cả đài", "Bảng kết quả ôn tập, kiểm tra quý và điểm NAV.", reportPage),
+      tile("📊", "Kết quả của tôi", "Xem các lần làm bài đã lưu.", myResults)),
+    h("p", { class: "muted", style: "text-align:right;margin-top:24px" }, h("a", { href: "#", onclick: e => { e.preventDefault(); adminPage(); } }, "🛠 Quản trị")));
 }
 
 /* ---------------------------------------------------------------- nghe cấp cứu */
@@ -505,4 +510,3 @@ function myResults() {
       btn("Gửi lại kết quả chưa gửi", "", flush)));
 }
 
-if (!window.__noAutoStart) { user ? home() : pickName(); flush(); }
