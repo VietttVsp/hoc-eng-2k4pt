@@ -42,40 +42,44 @@ async function loadLive() {
 }
 const adminKey = () => ss.get("me_admin");
 
-/* ---------------------------------------------------------------- thuyết trình */
-function slideDom(s) {
-  const k = s.kind || "bullets", box = h("div", { class: "slide s-" + k });
-  if (k === "title") box.append(h("p", { class: "st1" }, s.title), h("p", { class: "st2" }, s.subtitle || ""));
-  else if (k === "section") box.append(h("p", { class: "st2" }, s.title), h("p", { class: "st1" }, s.subtitle || ""));
+/* ---------------------------------------------------------------- thuyết trình (Reveal.js) */
+function slideSection(s) {
+  const k = s.kind || "bullets", sec = h("section");
+  if (k === "title") { sec.className = "cover"; sec.dataset.backgroundGradient = "linear-gradient(135deg,#071d33,#0b6aa8)"; sec.append(h("h1", {}, s.title || ""), h("p", { class: "sub" }, s.subtitle || "")); }
+  else if (k === "section") { sec.className = "cover"; sec.dataset.backgroundGradient = "linear-gradient(135deg,#0a3a63,#1fa3a8)"; sec.append(h("p", { class: "sub" }, s.title || ""), h("h1", {}, s.subtitle || "")); }
   else {
-    box.append(h("h1", {}, s.title || ""));
-    if (k === "bullets") box.append(h("ul", {}, (s.bullets || []).map(b => h("li", {}, b))));
+    sec.append(h("h2", {}, s.title || ""));
+    if (k === "bullets") sec.append(h("ul", {}, (s.bullets || []).map(b2 => h("li", { class: "fragment" }, b2))));
     else if (k === "table" || k === "qa") {
       const cols = s.columns && s.columns.length ? s.columns : (k === "qa" ? ["English", "Tiếng Việt"] : []);
-      box.append(h("table", { class: "t" }, cols.length ? h("tr", {}, cols.map(c => h("th", {}, c))) : "", (s.rows || []).map(r => h("tr", {}, r.map(c => h("td", {}, String(c)))))));
+      sec.append(h("table", { class: "t" }, cols.length ? h("tr", {}, cols.map(c => h("th", {}, c))) : "", (s.rows || []).map(r => h("tr", {}, r.map(c => h("td", {}, String(c)))))));
     } else if (k === "grid") {
-      box.append(h("div", { class: "sgrid", style: `grid-template-columns:repeat(${s.cols || 5},1fr)` }, (s.items || []).map(it => h("div", {}, h("b", {}, it[0]), h("span", {}, it[1] || "")))));
-      if (s.note) box.append(h("p", { class: "st2" }, s.note));
+      sec.append(h("div", { class: "sgrid", style: `grid-template-columns:repeat(${s.cols || 5},1fr)` }, (s.items || []).map(it => h("div", {}, h("b", {}, it[0]), h("span", {}, it[1] || "")))));
+      if (s.note) sec.append(h("p", { class: "note" }, s.note));
     }
   }
-  return box;
+  return sec;
 }
 function presentPage() {
   const sl = (D.presentation || {}).slides || [];
   show(backBtn(home), h("h1", {}, (D.presentation && D.presentation.title) || "Thuyết trình"),
-    h("p", { class: "muted" }, `${sl.length} slide. Bấm “Trình chiếu” rồi dùng phím ←/→ (hoặc chạm trái/phải màn hình); Esc để thoát.`),
-    h("div", { class: "row" }, btn("▶ Trình chiếu từ đầu", "primary", () => slideshow(sl, 0))),
-    h("div", { class: "card" }, sl.map((s, i) => h("div", { class: "row", style: "margin:4px 0" }, btn(`${i + 1}`, "", () => slideshow(sl, i)), s.title || s.subtitle || "(slide)"))));
+    h("p", { class: "muted" }, `${sl.length} slide. Dùng phím ←/→ hoặc vuốt; phím O xem tổng quan tất cả slide, F toàn màn hình, Esc thoát.`),
+    h("div", { class: "hrow" }, h("button", { class: "btn btn-primary", onclick: () => slideshow(sl, 0) }, h("i", { class: "bi bi-play-fill" }), "Trình chiếu từ đầu")),
+    h("div", { class: "card" }, sl.map((s, i) => h("div", { class: "hrow", style: "margin:4px 0;cursor:pointer", onclick: () => slideshow(sl, i) }, h("span", { class: "numb" }, i + 1), s.title || s.subtitle || "(slide)"))));
 }
 function slideshow(sl, i0) {
-  if (!sl.length) return; let i = i0;
-  const ov = h("div", { class: "show" }), body = h("div", { class: "showBody" }), foot = h("div", { class: "showFoot" });
-  const draw = () => { i = Math.max(0, Math.min(sl.length - 1, i)); body.replaceChildren(slideDom(sl[i])); foot.textContent = `${i + 1} / ${sl.length}  ·  ←/→ chuyển slide  ·  Esc thoát`; };
-  const close = () => { document.removeEventListener("keydown", key); ov.remove(); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); };
-  const key = e => { if (["ArrowRight", "PageDown", " ", "ArrowDown"].includes(e.key)) { i++; draw(); e.preventDefault(); }
-    else if (["ArrowLeft", "PageUp", "ArrowUp"].includes(e.key)) { i--; draw(); } else if (e.key === "Home") { i = 0; draw(); } else if (e.key === "End") { i = sl.length - 1; draw(); } else if (e.key === "Escape") close(); };
-  ov.append(h("button", { class: "x", onclick: close }, "✕"), h("div", { class: "zl", onclick: () => { i--; draw(); } }), h("div", { class: "zr", onclick: () => { i++; draw(); } }), body, foot);
-  document.body.append(ov); document.addEventListener("keydown", key); draw();
+  if (!sl.length || !window.Reveal) return;
+  const ov = h("div", { class: "show" }), rv = h("div", { class: "reveal" }), sld = h("div", { class: "slides" });
+  sl.forEach(s => sld.append(slideSection(s))); rv.append(sld);
+  const x = h("button", { class: "btn btn-light x", title: "Thoát (Esc)", onclick: () => close() }, h("i", { class: "bi bi-x-lg" }));
+  ov.append(x, rv); document.body.append(ov);
+  const deck = new Reveal(rv, { embedded: true, hash: false, controls: true, progress: true, slideNumber: "c/t", transition: "slide", center: true, width: 1280, height: 720,
+    margin: 0.06, touch: true, overview: true, keyboard: { 27: null }, help: false });
+  const close = () => { document.removeEventListener("keydown", esc, true); try { deck.destroy(); } catch (e) {} ov.remove(); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); };
+  const esc = e => { if (e.key === "Escape") { if (deck.isOverview()) deck.toggleOverview(false); else close(); e.stopPropagation(); } else if (e.key === "f" || e.key === "F") { if (!document.fullscreenElement) ov.requestFullscreen && ov.requestFullscreen().catch(() => {}); else document.exitFullscreen(); } };
+  document.addEventListener("keydown", esc, true);
+  deck.initialize().then(() => deck.slide(i0));
+  window.__deck = deck;
   if (ov.requestFullscreen) ov.requestFullscreen().catch(() => {});
 }
 
@@ -85,7 +89,7 @@ function examsPage() {
   show(backBtn(home), h("h1", {}, "Đề kiểm tra (Word)"),
     h("p", { class: "muted" }, "Tải đề để làm trong buổi đào tạo quý. Đáp án do người phụ trách giữ."),
     h("div", { class: "grid" }, ex.map(e => h("div", { class: "card" }, h("b", {}, e.title), h("p", { class: "muted" }, e.quarter ? `Quý ${ROMAN[e.quarter]}` : "Cuối năm"),
-      h("a", { class: "btn primary", href: "dethi/" + e.file, download: e.file, style: "display:inline-block;text-decoration:none;padding:9px 16px;border-radius:9px" }, "⬇ Tải đề")))));
+      h("a", { class: "btn btn-primary", href: "dethi/" + e.file, download: e.file }, h("i", { class: "bi bi-download" }), "Tải đề")))));
 }
 
 /* ---------------------------------------------------------------- thu âm NAV */
@@ -128,14 +132,14 @@ function navRecord(item) {
       out.replaceChildren(banner(true, "Đã nộp bài thu âm", "Người phụ trách sẽ chấm điểm và bổ sung vào báo cáo quý.")); bSend.hidden = true; bRe.hidden = true; status.textContent = "";
     } catch (e) {
       out.replaceChildren(banner(false, "Chưa gửi được", String(e.message || e) + " Bạn bấm Nộp bài lại hoặc tải bản thu về máy để gửi qua cách khác."),
-        h("a", { class: "btn", href: URL.createObjectURL(blob), download: "NAV_" + user.replace(/\s+/g, "_") + ".webm" }, "⬇ Tải bản thu về máy"));
+        h("a", { class: "btn btn-outline-secondary", href: URL.createObjectURL(blob), download: "NAV_" + user.replace(/\s+/g, "_") + ".webm" }, "⬇ Tải bản thu về máy"));
       bSend.disabled = false;
     } finally { sending = false; }
   }
   bStop.hidden = true; bSend.hidden = true; bRe.hidden = true;
   show(backBtn(() => { cleanup(); navPage(); }), h("h1", {}, item.title), h("p", { class: "muted" }, title),
     h("div", { class: "card", style: "white-space:pre-wrap;font-size:18px;line-height:1.7" }, item.text),
-    h("div", { class: "row" }, bStart, bStop, bRe, bSend), status, play, out);
+    h("div", { class: "hrow" }, bStart, bStop, bRe, bSend), status, play, out);
 }
 
 /* ---------------------------------------------------------------- báo cáo cả đài */
@@ -185,7 +189,7 @@ function reportPage() {
     const inp = h("input", { type: "text", placeholder: "Mã xem báo cáo do người phụ trách cấp", autocomplete: "off" });
     const go = () => { store.set("me_viewkey", inp.value.trim()); reportPage(); };
     inp.addEventListener("keydown", e => { if (e.key === "Enter") go(); });
-    return show(backBtn(home), h("h1", {}, "Báo cáo cả đài"), h("div", { class: "card nameBox" }, h("p", {}, "Nhập mã xem báo cáo (chỉ nhập một lần trên thiết bị này)."), inp, h("div", { class: "row" }, btn("Xem báo cáo", "primary", go))));
+    return show(backBtn(home), h("h1", {}, "Báo cáo cả đài"), h("div", { class: "card nameBox" }, h("p", {}, "Nhập mã xem báo cáo (chỉ nhập một lần trên thiết bị này)."), inp, h("div", { class: "hrow" }, btn("Xem báo cáo", "primary", go))));
   }
   const d = today(), yr = h("select", {}, [d.getFullYear() - 1, d.getFullYear(), d.getFullYear() + 1].map(y => h("option", { value: y, selected: y === d.getFullYear() ? "selected" : false }, y)));
   const qs = h("select", {}, [1, 2, 3, 4].map(q => h("option", { value: q, selected: q === Math.floor(d.getMonth() / 3) + 1 ? "selected" : false }, "Quý " + ROMAN[q])));
@@ -199,7 +203,7 @@ function reportPage() {
     catch (e) { if (String(e.message).startsWith("Sai")) { store.set("me_viewkey", ""); } holder.replaceChildren(banner(false, "Không xem được", e.message), btn("Nhập lại mã", "", reportPage)); } };
   qs.onchange = yr.onchange = paint;
   show(backBtn(home), h("h1", {}, "Báo cáo cả đài"), h("p", { class: "muted" }, "Gộp ôn tập tháng, kiểm tra quý và điểm NAV (do người phụ trách chấm riêng)."),
-    h("div", { class: "row" }, yr, qs, btn("⟳ Tải lại", "", load), btn("⬇ Xuất CSV (Excel)", "", () => { const q = +qs.value, t = summaryTable(rows, q);
+    h("div", { class: "hrow" }, yr, qs, btn("⟳ Tải lại", "", load), btn("⬇ Xuất CSV (Excel)", "", () => { const q = +qs.value, t = summaryTable(rows, q);
       downloadText(`baocao_${yr.value}_Q${q}.csv`, [t.head, ...t.body].map(r => r.map(csvCell).join(",")).join("\r\n"), "text/csv"); }), btn("🖨 In / Lưu PDF", "", () => window.print())), holder);
   load();
 }
@@ -221,28 +225,28 @@ function adminLogin() {
     try { await fetchResults(inp.value); ss.set("me_admin", inp.value); adminPage(); } catch (e) { msg.textContent = e.message; }
   };
   inp.addEventListener("keydown", e => { if (e.key === "Enter") go(); });
-  show(backBtn(home), h("h1", {}, "Quản trị"), h("div", { class: "card nameBox" }, h("p", {}, "Dành cho người phụ trách. Mật khẩu đặt trong Code.gs (biến ADMIN_KEY)."), inp, h("div", { class: "row" }, btn("Đăng nhập", "primary", go)), msg));
+  show(backBtn(home), h("h1", {}, "Quản trị"), h("div", { class: "card nameBox" }, h("p", {}, "Dành cho người phụ trách. Mật khẩu đặt trong Code.gs (biến ADMIN_KEY)."), inp, h("div", { class: "hrow" }, btn("Đăng nhập", "primary", go)), msg));
   inp.focus();
 }
 function adminPage() {
   if (!adminKey()) return adminLogin();
-  const t = (ic, title, d, fn) => h("button", { class: "card tile", onclick: fn }, h("div", { class: "ic" }, ic), h("b", {}, title), h("span", { class: "muted" }, d));
+  const t = (ic, title, d, fn) => h("button", { class: "card tile", onclick: fn }, h("div", { class: "ic" }, h("i", { class: "bi " + ic })), h("b", {}, title), h("span", { class: "muted" }, d));
   show(backBtn(home), h("h1", {}, "Quản trị"), h("p", { class: "muted" }, "Sửa xong bấm Lưu: nội dung lên Google Drive và các máy khai thác viên tự nhận bản mới lần mở web tới, không cần upload GitHub."),
     h("div", { class: "grid" },
-      t("📈", "Báo cáo quý", "Ôn tập, kiểm tra, NAV; xuất CSV, in.", reportPage),
-      t("🎙", "Chấm bản thu NAV", "Nghe bản thu, cho điểm, ghi nhận xét.", adminNav),
-      t("🗓", "Lịch kiểm tra", "Ngày mở/đóng, số lần ôn tập, điểm đạt NAV.", editSchedule),
-      t("🔁", "Bài ôn tập tháng", "Thêm/sửa các bài ôn ngắn.", () => editPacks()),
-      t("📝", "Đề kiểm tra quý", "Đề tự chấm cho Quý I–IV.", () => editTests()),
-      t("🔗", "Bộ thuật ngữ SMCP", "Bộ nối từ và câu đặt từ.", () => editTermsets()),
-      t("💬", "Tiếng Anh giao tiếp", "Chủ đề, từ vựng, mẫu câu, hội thoại.", () => editDaily()),
-      t("🎙", "Bản tin NAV", "Nội dung bản tin để khai thác viên đọc.", () => editNav()),
-      t("📽", "Thuyết trình", "Thêm/sửa slide.", () => editSlides()),
-      t("👥", "Danh sách khai thác viên", "Để báo cáo hiện cả người chưa làm bài.", editRoster),
-      t("🧩", "Nghe cấp cứu (nâng cao)", "Sửa trực tiếp dữ liệu JSON.", () => editRaw("distress", "Nghe cấp cứu")),
-      t("🔤", "Đánh vần (nâng cao)", "Sửa trực tiếp dữ liệu JSON.", () => editRaw("spelling", "Đánh vần")),
-      t("🎧", "Hội thoại tàu – bờ (nâng cao)", "Sửa trực tiếp dữ liệu JSON.", () => editRaw("scenarios", "Hội thoại tàu – bờ"))),
-    h("div", { class: "row" }, btn("Đăng xuất", "", () => { ss.set("me_admin", ""); home(); })));
+      t("bi-bar-chart-line", "Báo cáo quý", "Ôn tập, kiểm tra, NAV; xuất CSV, in.", reportPage),
+      t("bi-mic", "Chấm bản thu NAV", "Nghe bản thu, cho điểm, ghi nhận xét.", adminNav),
+      t("bi-calendar-event", "Lịch kiểm tra", "Ngày mở/đóng, số lần ôn tập, điểm đạt NAV.", editSchedule),
+      t("bi-arrow-repeat", "Bài ôn tập tháng", "Thêm/sửa các bài ôn ngắn.", () => editPacks()),
+      t("bi-ui-checks", "Đề kiểm tra quý", "Đề tự chấm cho Quý I–IV.", () => editTests()),
+      t("bi-link-45deg", "Bộ thuật ngữ SMCP", "Bộ nối từ và câu đặt từ.", () => editTermsets()),
+      t("bi-chat-dots", "Tiếng Anh giao tiếp", "Chủ đề, từ vựng, mẫu câu, hội thoại.", () => editDaily()),
+      t("bi-file-text", "Bản tin NAV", "Nội dung bản tin để khai thác viên đọc.", () => editNav()),
+      t("bi-easel", "Thuyết trình", "Thêm/sửa slide.", () => editSlides()),
+      t("bi-people", "Danh sách khai thác viên", "Để báo cáo hiện cả người chưa làm bài.", editRoster),
+      t("bi-braces", "Nghe cấp cứu (nâng cao)", "Sửa trực tiếp dữ liệu JSON.", () => editRaw("distress", "Nghe cấp cứu")),
+      t("bi-alphabet-uppercase", "Đánh vần (nâng cao)", "Sửa trực tiếp dữ liệu JSON.", () => editRaw("spelling", "Đánh vần")),
+      t("bi-headset", "Hội thoại tàu – bờ (nâng cao)", "Sửa trực tiếp dữ liệu JSON.", () => editRaw("scenarios", "Hội thoại tàu – bờ"))),
+    h("div", { class: "hrow" }, btn("Đăng xuất", "", () => { ss.set("me_admin", ""); home(); })));
 }
 
 /* bộ dựng ô nhập từ lược đồ */
@@ -266,7 +270,7 @@ function listEditor(o) {
   const sel = h("select", {}), box = h("div"), msg = h("p", { class: "muted" });
   const drawList = () => { sel.replaceChildren(...items.map((it, i) => h("option", { value: i }, o.label(it, i)))); if (cur >= 0) sel.value = cur; };
   const drawForm = () => { box.replaceChildren(); fb = null; if (cur < 0) return box.append(h("p", { class: "muted" }, "Chưa có mục nào. Bấm “+ Thêm”.")); fb = buildFields(o.schema, o.toForm(items[cur]));
-    box.append(h("div", { class: "card" }, fb.root, h("div", { class: "row" }, btn("💾 Lưu", "primary", save)))); };
+    box.append(h("div", { class: "card" }, fb.root, h("div", { class: "hrow" }, btn("💾 Lưu", "primary", save)))); };
   async function persist(note) { msg.className = "muted"; msg.textContent = "Đang lưu…"; try { const j = await saveSection(o.section, o.pack(items)); msg.className = "pass"; msg.textContent = `✔ ${note || "Đã lưu"} lúc ${j.updated}`; return true; }
     catch (e) { msg.className = "fail"; msg.textContent = "✘ " + e.message; return false; } }
   async function save() {
@@ -279,8 +283,8 @@ function listEditor(o) {
   const del = async () => { if (cur < 0 || !confirm("Xóa mục này?")) return; const removed = items.splice(cur, 1); if (!(await persist("Đã xóa")) ) items.splice(cur, 0, ...removed); cur = Math.min(cur, items.length - 1); drawList(); drawForm(); };
   const move = async d => { const j = cur + d; if (cur < 0 || j < 0 || j >= items.length) return; [items[cur], items[j]] = [items[j], items[cur]]; cur = j; await persist("Đã đổi thứ tự"); drawList(); };
   drawList(); drawForm();
-  show(backBtn(adminPage), h("h1", {}, o.title), h("p", { class: "muted" }, o.intro || ""), h("div", { class: "row" }, sel),
-    h("div", { class: "row" }, btn("+ Thêm", "primary", add), btn("Xóa", "", del), btn("↑", "", () => move(-1)), btn("↓", "", () => move(1))), msg, box);
+  show(backBtn(adminPage), h("h1", {}, o.title), h("p", { class: "muted" }, o.intro || ""), h("div", { class: "hrow" }, sel),
+    h("div", { class: "hrow" }, btn("+ Thêm", "primary", add), btn("Xóa", "", del), btn("↑", "", () => move(-1)), btn("↓", "", () => move(1))), msg, box);
 }
 const nextId = (items, p) => { let n = 1; const ids = new Set(items.map(i => i.id)); while (ids.has(p + String(n).padStart(2, "0"))) n++; return p + String(n).padStart(2, "0"); };
 
@@ -384,14 +388,14 @@ function editSchedule() {
     try { const j = await saveSection("schedule", { mode: v.mode, test_months: ms, open_day: v.open_day, close_day: v.close_day, monthly_required: v.monthly_required || 1, nav_required: v.nav_required, nav_pass_percent: v.nav_pass_percent || 80 });
       msg.className = "pass"; msg.textContent = `✔ Đã lưu lúc ${j.updated}. Nhớ sửa TEST_MONTHS, OPEN_DAY, CLOSE_DAY trong Code.gs cho trùng (máy chủ kiểm tra lại ngày mở).`; } catch (e) { msg.className = "fail"; msg.textContent = "✘ " + e.message; }
   };
-  show(backBtn(adminPage), h("h1", {}, "Lịch kiểm tra"), h("div", { class: "card" }, fb.root, h("div", { class: "row" }, btn("💾 Lưu", "primary", save))), msg);
+  show(backBtn(adminPage), h("h1", {}, "Lịch kiểm tra"), h("div", { class: "card" }, fb.root, h("div", { class: "hrow" }, btn("💾 Lưu", "primary", save))), msg);
 }
 function editRoster() {
   const ta = h("textarea", { rows: 14 }, (D.roster || []).join("\n")), msg = h("p", { class: "muted" });
   const save = async () => { const names = ta.value.split("\n").map(x => x.replace(/\s+/g, " ").trim()).filter(Boolean);
     try { const j = await saveSection("roster", names); msg.className = "pass"; msg.textContent = `✔ Đã lưu ${names.length} tên lúc ${j.updated}`; } catch (e) { msg.className = "fail"; msg.textContent = "✘ " + e.message; } };
   show(backBtn(adminPage), h("h1", {}, "Danh sách khai thác viên"), h("p", { class: "muted" }, "Mỗi dòng một tên (viết giống tên khai thác viên nhập khi làm bài). Báo cáo sẽ hiện cả người chưa làm bài nào."),
-    h("div", { class: "card" }, ta, h("div", { class: "row" }, btn("💾 Lưu", "primary", save))), msg);
+    h("div", { class: "card" }, ta, h("div", { class: "hrow" }, btn("💾 Lưu", "primary", save))), msg);
 }
 function editRaw(section, title) {
   const ta = h("textarea", { rows: 26, spellcheck: "false", style: "font-family:Consolas,monospace;font-size:13px" }, JSON.stringify(D[section], null, 1)), msg = h("p", { class: "muted" });
@@ -399,7 +403,7 @@ function editRaw(section, title) {
     if (!confirm("Lưu thay đổi? Dữ liệu sai cấu trúc có thể làm hỏng bài tương ứng.")) return;
     try { const j = await saveSection(section, v); msg.className = "pass"; msg.textContent = `✔ Đã lưu lúc ${j.updated}`; } catch (e) { msg.className = "fail"; msg.textContent = "✘ " + e.message; } };
   show(backBtn(adminPage), h("h1", {}, title + " (nâng cao)"), h("p", { class: "muted" }, "Chỉ sửa khi hiểu cấu trúc JSON. Bài nghe mới cần có file âm thanh được đưa lên GitHub (thư mục audio)."),
-    h("div", { class: "card" }, ta, h("div", { class: "row" }, btn("💾 Lưu", "primary", save))), msg);
+    h("div", { class: "card" }, ta, h("div", { class: "hrow" }, btn("💾 Lưu", "primary", save))), msg);
 }
 
 /* chấm bản thu NAV */
@@ -419,7 +423,7 @@ async function adminNav() {
     const grade = async () => { const sc = Number(score.value); if (!(sc >= 0 && sc <= 100) || score.value === "") return st.textContent = "Nhập điểm 0–100.";
       try { const j = await apiPost({ action: "grade", key: adminKey(), name: r.name, title: r.title, score: sc, passed: sc >= passPct, note: note.value }); if (!j.ok) throw new Error(errText(j)); st.className = "pass"; st.textContent = `✔ Đã lưu ${sc}/100 (${sc >= passPct ? "Đạt" : "Chưa đạt"})`; }
       catch (e) { st.className = "fail"; st.textContent = "✘ " + e.message; } };
-    return h("div", { class: "card", style: "margin:10px 0" }, h("b", {}, r.name), ` · ${r.time}`, h("div", { class: "muted" }, r.title), h("div", { class: "row" }, btn("▶ Nghe bản thu", "", listen), score, note, btn("Lưu điểm", "primary", grade)), slot, st);
+    return h("div", { class: "card", style: "margin:10px 0" }, h("b", {}, r.name), ` · ${r.time}`, h("div", { class: "muted" }, r.title), h("div", { class: "hrow" }, btn("▶ Nghe bản thu", "", listen), score, note, btn("Lưu điểm", "primary", grade)), slot, st);
   });
   show(backBtn(adminPage), h("h1", {}, "Chấm bản thu NAV"), h("p", { class: "muted" }, `Điểm đạt: từ ${passPct}/100. Điểm sẽ vào báo cáo quý ngay.`), cards.length ? cards : h("p", {}, "Chưa có bản thu nào."));
 }

@@ -98,7 +98,7 @@ function paintSync() {
   if (!CFG.APPS_SCRIPT_URL) { el.textContent = "Chưa nối Google Drive"; el.className = "wait"; }
   else if (n) { el.textContent = `Chờ gửi ${n} kết quả`; el.className = "wait"; }
   else { el.textContent = "Kết quả đã gửi ✔"; el.className = "ok"; }
-  document.getElementById("who").textContent = user ? "👤 " + user : "";
+  document.getElementById("who").replaceChildren(...(user ? [h("i", { class: "bi bi-person-circle" }), " " + user] : []));
   const v = document.getElementById("ver"); if (v) v.textContent = "v" + (D.version || "?");
 }
 window.addEventListener("online", flush);
@@ -115,9 +115,9 @@ function h(tag, attrs, ...kids) {
 }
 function show(...nodes) { $app.replaceChildren(...nodes.flat(Infinity)); window.scrollTo(0, 0); paintSync(); }
 const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-const btn = (t, cls, fn) => h("button", { class: "btn " + (cls || ""), onclick: fn }, t);
-const backBtn = (fn) => h("div", { class: "back" }, btn("← Quay lại", "", fn));
-const banner = (ok, title, detail) => h("div", { class: "banner " + (ok ? "pass" : "fail") }, (ok ? "✔ " : "✘ ") + title, h("small", {}, detail));
+const btn = (t, cls, fn) => h("button", { class: "btn " + (cls === "primary" ? "btn-primary" : "btn-outline-secondary"), onclick: fn }, t);
+const backBtn = (fn) => h("div", { class: "back" }, h("button", { class: "btn btn-link", onclick: fn }, h("i", { class: "bi bi-arrow-left" }), "Quay lại"));
+const banner = (ok, title, detail) => h("div", { class: "banner " + (ok ? "pass" : "fail") }, h("i", { class: "bi " + (ok ? "bi-check-circle-fill" : "bi-x-circle-fill"), style: "margin-right:8px" }), title, h("small", {}, detail));
 
 let player = null;
 function playAudio(file, fallbackText, rate, statusEl) {
@@ -136,7 +136,7 @@ function speak(text, rate, statusEl) {
 function stopAudio() { if (player) { player.pause(); player = null; } if ("speechSynthesis" in window) speechSynthesis.cancel(); }
 function audioBar(file, text) {
   const st = h("span", { class: "muted" });
-  return h("div", { class: "row" },
+  return h("div", { class: "hrow" },
     btn("▶ Nghe", "primary", () => playAudio(file, text, 1, st)),
     btn("🐢 Nghe chậm", "", () => playAudio(file, text, 0.75, st)),
     btn("■ Dừng", "", stopAudio), st);
@@ -257,7 +257,7 @@ function quizHome() {
   const n = reviewsThisMonth(d), need = SCH.monthly_required;
   const rev = h("div", { class: "card" }, h("h2", {}, `Ôn tập tháng ${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`),
     pack ? [h("p", {}, `Bài tháng này: ${pack.title} – đã làm ${n} lần (${n >= need ? "đủ yêu cầu ✔" : "chưa đủ yêu cầu"}).`),
-      h("div", { class: "row" }, btn("Làm bài ôn tập", "primary", () => runQuiz(REVIEW_KIND, `${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()} – ${pack.title}`, pack)))]
+      h("div", { class: "hrow" }, btn("Làm bài ôn tập", "primary", () => runQuiz(REVIEW_KIND, `${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()} – ${pack.title}`, pack)))]
       : h("p", { class: "muted" }, "Chưa có bài ôn tập."));
   const tc = h("div", { class: "card" }, h("h2", {}, `Kiểm tra Quý ${ROMAN[win.quarter]}/${d.getFullYear()}`));
   if (!test) tc.append(h("p", { class: "muted" }, "Chưa có đề kiểm tra cho quý này."));
@@ -266,11 +266,11 @@ function quizHome() {
     if (done) tc.append(h("p", {}, done.error ? "Hệ thống ghi nhận bạn đã nộp bài kiểm tra này trước đó." :
       `Bạn đã nộp lúc ${done.time}: ${done.total ? Math.round(100 * done.correct / done.total) : 0}% – ${done.passed ? "ĐẠT" : "CHƯA ĐẠT"}.`));
     else if (win.open) tc.append(h("p", {}, `ĐANG MỞ${SCH.mode === "schedule" ? " đến hết ngày " + fmtDM(win.closeDay, win.month) : ""}. ${test.title}. Chỉ được làm một lần.`),
-      h("div", { class: "row" }, btn("Bắt đầu kiểm tra", "primary", () => { if (confirm("Bài kiểm tra chỉ được làm một lần. Bắt đầu ngay?")) runQuiz(TEST_KIND, title, test); })));
+      h("div", { class: "hrow" }, btn("Bắt đầu kiểm tra", "primary", () => { if (confirm("Bài kiểm tra chỉ được làm một lần. Bắt đầu ngay?")) runQuiz(TEST_KIND, title, test); })));
     else tc.append(h("p", { class: "muted" }, `Chưa đến ngày mở. Lần mở tới: ${win.next ? win.next.toLocaleDateString("vi-VN") : "—"}.`));
   }
   show(backBtn(home), h("h1", {}, "Ôn tập & Kiểm tra"),
-    h("p", { class: "muted" }, `Ôn tập tối thiểu ${need} lần mỗi tháng. Kiểm tra quý mở từ ngày ${SCH.open_day} đến hết ngày ${SCH.close_day} của tháng ${SCH.test_months.join(", ")}. Phần thu âm NAV làm trên phần mềm máy tính và được chấm riêng.`),
+    h("p", { class: "muted" }, `Ôn tập tối thiểu ${need} lần mỗi tháng. Kiểm tra quý mở từ ngày ${SCH.open_day} đến hết ngày ${SCH.close_day} của tháng ${SCH.test_months.join(", ")}. Phần thu âm bản tin NAV làm ở thẻ “Thu âm bản tin NAV” và được người phụ trách chấm riêng.`),
     rev, tc);
 }
 function runQuiz(kind, title, defn) {
@@ -292,7 +292,7 @@ function runQuiz(kind, title, defn) {
       (g.passed ? "" : ` · cần ≥ ${q.pass}%`)), h("ul", {}, g.parts.map(p => h("li", {}, `${p.title}: ${p.correct}/${p.total}`))));
     record(kind, title, g.correct, g.total, g.passed, g.detail); done = true; main.textContent = "Về danh sách"; window.scrollTo(0, 0);
   });
-  show(backBtn(() => { if (!done && !confirm("Thoát bài đang làm?")) return; quizHome(); }), h("h1", {}, title), out, body, h("div", { class: "row" }, main));
+  show(backBtn(() => { if (!done && !confirm("Thoát bài đang làm?")) return; quizHome(); }), h("h1", {}, title), out, body, h("div", { class: "hrow" }, main));
 }
 
 /* ---------------------------------------------------------------- màn hình chính */
@@ -306,7 +306,7 @@ function pickName() {
   inp.addEventListener("keydown", e => { if (e.key === "Enter") go(); });
   show(h("div", { class: "card nameBox" }, h("h1", {}, "Xin chào 👋"),
     h("p", { class: "muted" }, "Nhập họ và tên của bạn để làm bài (viết giống nhau ở mọi lần làm để kết quả được gộp chung). Kết quả sẽ được gửi về cho người phụ trách."),
-    inp, h("div", { class: "row" }, btn("Bắt đầu", "primary", go))));
+    inp, h("div", { class: "hrow" }, btn("Bắt đầu", "primary", go))));
   inp.focus();
 }
 function reminderText() {
@@ -317,23 +317,26 @@ function reminderText() {
 }
 function home() {
   stopAudio();
-  const tile = (ic, t, d, fn) => h("button", { class: "card tile", onclick: fn }, h("div", { class: "ic" }, ic), h("b", {}, t), h("span", { class: "muted" }, d));
+  const tile = (ic, t, d, fn) => h("button", { class: "card tile", onclick: fn }, h("div", { class: "ic" }, h("i", { class: "bi " + ic })), h("b", {}, t), h("span", { class: "muted" }, d));
+  const rem = reminderText();
   show(h("h1", {}, `Xin chào, ${user}`),
-    h("div", { class: "row" }, btn("Đổi tên", "", () => { user = ""; store.set("me_user", ""); pickName(); })),
+    h("div", { class: "hero" }, h("h2", {}, "Chương trình đào tạo tiếng Anh hàng hải 2027"),
+      h("p", {}, "Ôn tập mỗi tháng · Kiểm tra cuối quý · Thu âm bản tin NAV"), h("div", { class: "alert-line" }, h("i", { class: "bi bi-bell", style: "margin-right:6px" }), rem)),
+    h("div", { class: "hrow" }, btn("Đổi tên", "", () => { user = ""; store.set("me_user", ""); pickName(); })),
     h("div", { class: "grid" },
-      tile("📝", "Nghe cấp cứu", "Quý III · Nghe tin Mayday/Pan-Pan, điền phiếu ghi tin (có Correction).", lessonList),
-      tile("🔤", "Đánh vần", "Quý IV · Nghe phiên âm, ghi tên tàu, hô hiệu, MMSI, tọa độ.", spellList),
-      tile("🔗", "Nối thuật ngữ SMCP", "Quý II · Bài 11: nối đúng 10/10 ngay lần đầu.", () => matching("bai11")),
-      tile("✍", "Đặt từ vào câu", "Quý II · Chọn từ SMCP hoàn chỉnh câu cấp cứu.", () => cloze("bai11")),
-      tile("💬", "Tiếng Anh giao tiếp", "Chào hỏi, giờ giấc, điện thoại, giao ca, thời tiết, phương hướng.", dailyList),
-      tile("🎧", "Hội thoại tàu – bờ", "Nghe hội thoại, chép từ còn thiếu.", dictList),
-      tile("🗓", "Ôn tập & Kiểm tra", reminderText(), quizHome),
-      tile("🎙", "Thu âm bản tin NAV", "Đọc bản tin, thu âm và nộp bài ngay trên web.", navPage),
-      tile("📽", "Thuyết trình", "Slide đào tạo thuật ngữ, phiên âm, tin cấp cứu.", presentPage),
-      tile("📄", "Đề kiểm tra (Word)", "Tải đề theo quý để làm trong buổi đào tạo.", examsPage),
-      tile("📈", "Báo cáo cả đài", "Bảng kết quả ôn tập, kiểm tra quý và điểm NAV.", reportPage),
-      tile("📊", "Kết quả của tôi", "Xem các lần làm bài đã lưu.", myResults)),
-    h("p", { class: "muted", style: "text-align:right;margin-top:24px" }, h("a", { href: "#", onclick: e => { e.preventDefault(); adminPage(); } }, "🛠 Quản trị")));
+      tile("bi-life-preserver", "Nghe cấp cứu", "Quý III · Nghe tin Mayday/Pan-Pan, điền phiếu ghi tin (có Correction).", lessonList),
+      tile("bi-alphabet-uppercase", "Đánh vần", "Quý IV · Nghe phiên âm, ghi tên tàu, hô hiệu, MMSI, tọa độ.", spellList),
+      tile("bi-link-45deg", "Nối thuật ngữ SMCP", "Quý II · Bài 11: nối đúng 10/10 ngay lần đầu.", () => matching("bai11")),
+      tile("bi-input-cursor-text", "Đặt từ vào câu", "Quý II · Chọn từ SMCP hoàn chỉnh câu cấp cứu.", () => cloze("bai11")),
+      tile("bi-chat-dots", "Tiếng Anh giao tiếp", "Chào hỏi, giờ giấc, điện thoại, giao ca, thời tiết, phương hướng.", dailyList),
+      tile("bi-headset", "Hội thoại tàu – bờ", "Nghe hội thoại, chép từ còn thiếu.", dictList),
+      tile("bi-calendar-check", "Ôn tập & Kiểm tra", "Ôn tập mỗi tháng; kiểm tra cuối quý mở từ ngày 8 đến hết ngày 10.", quizHome),
+      tile("bi-mic", "Thu âm bản tin NAV", "Đọc bản tin, thu âm và nộp bài ngay trên web.", navPage),
+      tile("bi-easel", "Thuyết trình", "Slide đào tạo thuật ngữ, phiên âm, tin cấp cứu.", presentPage),
+      tile("bi-file-earmark-word", "Đề kiểm tra (Word)", "Tải đề theo quý để làm trong buổi đào tạo.", examsPage),
+      tile("bi-bar-chart-line", "Báo cáo cả đài", "Bảng kết quả ôn tập, kiểm tra quý và điểm NAV.", reportPage),
+      tile("bi-clipboard-data", "Kết quả của tôi", "Xem các lần làm bài đã lưu.", myResults)),
+    h("p", { class: "muted", style: "text-align:right;margin-top:24px" }, h("a", { href: "#", onclick: e => { e.preventDefault(); adminPage(); } }, h("i", { class: "bi bi-gear" }), " Quản trị")));
 }
 
 /* ---------------------------------------------------------------- nghe cấp cứu */
@@ -354,7 +357,7 @@ function lesson(l) {
     record("Nghe cấp cứu", l.title, g.correct, g.total, g.passed); done = true; main.textContent = "Làm lại"; window.scrollTo(0, 0);
   });
   show(backBtn(lessonList), h("h1", {}, l.title), audioBar(l.audio, null),
-    h("p", { class: "muted" }, "Nếu người gọi nói “Correction”, hãy ghi giá trị MỚI sau Correction."), out, form.root, h("div", { class: "row" }, main));
+    h("p", { class: "muted" }, "Nếu người gọi nói “Correction”, hãy ghi giá trị MỚI sau Correction."), out, form.root, h("div", { class: "hrow" }, main));
 }
 
 /* ---------------------------------------------------------------- đánh vần */
@@ -378,7 +381,7 @@ function spelling(set) {
   show(backBtn(spellList), h("h1", {}, set.title), h("p", { class: "muted" }, "Nghe từng câu rồi ghi lại."), out,
     items.map((x, i) => h("div", { class: "card", style: "margin:10px 0" }, h("b", {}, `Câu ${i + 1}`),
       audioBar(x.it.audio_file || ("spell_" + x.it.id + ".mp3"), x.it.spoken), x.form.root)),
-    h("div", { class: "row" }, main));
+    h("div", { class: "hrow" }, main));
 }
 
 /* ---------------------------------------------------------------- nối từ */
@@ -409,7 +412,7 @@ function matching(id) {
     const pct = Math.round(100 * first / n), passed = pct >= need;
     res.replaceChildren(banner(passed, passed ? "ĐẠT" : "CHƯA ĐẠT",
       `Đúng ngay lần đầu: ${first}/${n} (${pct}%)` + (passed ? "" : need === 100 ? ` · cần nối đúng ${n}/${n} ngay lần đầu` : ` · cần ≥ ${need}%`)),
-      h("div", { class: "row" }, btn("Làm lại", "primary", () => matching(id))));
+      h("div", { class: "hrow" }, btn("Làm lại", "primary", () => matching(id))));
     record(s.kind || "Nối SMCP", s.title, first, n, passed);
   }
   show(backBtn(s.kind ? dailyList : home), h("h1", {}, s.title), h("p", { class: "muted" }, "Chọn từ tiếng Anh bên trái, rồi chọn nghĩa tiếng Việt tương ứng."),
@@ -438,7 +441,7 @@ function cloze(id) {
     done = true; main.textContent = "Làm lại"; window.scrollTo(0, 0);
   });
   show(backBtn(s.kind ? dailyList : home), h("h1", {}, s.sentence_title || "Đặt từ vào câu"),
-    h("p", { class: "muted" }, `Chọn từ phù hợp cho mỗi câu. Đạt khi đúng từ ${need}% số câu.`), out, items.map(i => i.node), h("div", { class: "row" }, main));
+    h("p", { class: "muted" }, `Chọn từ phù hợp cho mỗi câu. Đạt khi đúng từ ${need}% số câu.`), out, items.map(i => i.node), h("div", { class: "hrow" }, main));
 }
 
 /* ---------------------------------------------------------------- tiếng Anh giao tiếp */
@@ -456,7 +459,7 @@ function topic(t, tab) {
   [["terms", "Từ vựng"], ["phrases", "Mẫu câu"], ["dialogue", "Hội thoại"]].forEach(([k, n]) =>
     tabs.append(h("button", { class: "btn" + (k === tab ? " on" : ""), onclick: () => topic(t, k) }, n)));
   show(backBtn(dailyList), h("h1", {}, t.title), tabs, body,
-    h("div", { class: "row" }, btn("🔗 Nối từ", "primary", () => matching(t.id)), btn("✍ Đặt từ vào câu", "primary", () => cloze(t.id))));
+    h("div", { class: "hrow" }, btn("🔗 Nối từ", "primary", () => matching(t.id)), btn("✍ Đặt từ vào câu", "primary", () => cloze(t.id))));
 }
 
 /* ---------------------------------------------------------------- hội thoại tàu – bờ (nghe & chép) */
@@ -481,7 +484,7 @@ function dict(sc) {
       if (bi === null) txt.append(s); else { const inp = h("input", { type: "text", style: `width:${Math.max(110, s.length * 11)}px;display:inline-block`, autocomplete: "off" }); inputs.push([inp, s]); txt.append(inp); }
     });
     const fb = h("div", { class: "muted" });
-    line.append(h("div", { class: "row" }, btn("▶ Nghe", "", () => playAudio(`${sc.id}_${String(i + 1).padStart(2, "0")}.mp3`, t.text, 1))), txt, fb);
+    line.append(h("div", { class: "hrow" }, btn("▶ Nghe", "", () => playAudio(`${sc.id}_${String(i + 1).padStart(2, "0")}.mp3`, t.text, 1))), txt, fb);
     checks.push(() => { const wrong = [];
       inputs.forEach(([inp, ans]) => { const ok = checkBlank(inp.value, ans); total++; correct += ok ? 1 : 0; inp.disabled = true;
         inp.style.borderColor = ok ? "var(--ok)" : "var(--bad)"; if (!ok) wrong.push(ans); });
@@ -494,7 +497,7 @@ function dict(sc) {
     out.replaceChildren(banner(true, `Điểm: ${correct}/${total} (${pct}%)`, "Bài luyện thêm, không tính đạt/chưa đạt."));
     record("Nghe & chép", sc.title, correct, total, null); done = true; main.textContent = "Làm lại"; window.scrollTo(0, 0);
   });
-  show(backBtn(dictList), h("h1", {}, sc.title), h("p", { class: "muted" }, "Nghe từng câu, điền từ/cụm từ còn thiếu rồi bấm Chấm điểm."), out, turns, h("div", { class: "row" }, main));
+  show(backBtn(dictList), h("h1", {}, sc.title), h("p", { class: "muted" }, "Nghe từng câu, điền từ/cụm từ còn thiếu rồi bấm Chấm điểm."), out, turns, h("div", { class: "hrow" }, main));
 }
 
 /* ---------------------------------------------------------------- kết quả của tôi */
@@ -505,7 +508,7 @@ function myResults() {
     hist.length ? h("table", { class: "t" }, h("tr", {}, ["Thời gian", "Bài tập", "Nội dung", "Đúng/Tổng", "Kết quả"].map(x => h("th", {}, x))),
       hist.map(r => h("tr", {}, h("td", {}, r.time), h("td", {}, r.kind), h("td", {}, r.title), h("td", {}, `${r.correct}/${r.total}`),
         h("td", { class: r.passed === undefined ? "" : r.passed ? "pass" : "fail" }, r.passed === undefined ? "" : r.passed ? "Đạt" : "Chưa đạt")))) : h("p", {}, "Bạn chưa làm bài nào."),
-    h("div", { class: "row" }, btn("Tải kết quả (.json)", "", () => {
+    h("div", { class: "hrow" }, btn("Tải kết quả (.json)", "", () => {
       const a = h("a", { href: URL.createObjectURL(new Blob([JSON.stringify(hist, null, 1)], { type: "application/json" })), download: "ketqua.json" }); a.click(); }),
       btn("Gửi lại kết quả chưa gửi", "", flush)));
 }
