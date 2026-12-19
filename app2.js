@@ -36,7 +36,7 @@ async function loadLive() {
     if (!old || old.updated !== j.updated) {
       applyContent(j.content); paintSync();
       const f = $app.firstChild;
-      if (f && f.tagName === "H1" && f.textContent.startsWith("Xin chào") && user) home();   // đang ở trang chủ thì vẽ lại
+      if (f && f.classList && f.classList.contains("stage") && user) home();   // đang ở trang chủ thì vẽ lại
     }
   } catch (e) { /* offline: dùng bản đã lưu */ }
 }
@@ -45,7 +45,7 @@ const adminKey = () => ss.get("me_admin");
 /* ---------------------------------------------------------------- thuyết trình (Reveal.js) */
 function slideSection(s) {
   const k = s.kind || "bullets", sec = h("section");
-  if (k === "title") { sec.className = "cover"; sec.dataset.backgroundGradient = "linear-gradient(135deg,#071d33,#0b6aa8)"; sec.append(h("h1", {}, s.title || ""), h("p", { class: "sub" }, s.subtitle || "")); }
+  if (k === "title") { sec.className = "cover"; sec.dataset.backgroundGradient = "linear-gradient(135deg,#02060c,#0b3a63)"; sec.append(h("h1", {}, s.title || ""), h("p", { class: "sub" }, s.subtitle || "")); }
   else if (k === "section") { sec.className = "cover"; sec.dataset.backgroundGradient = "linear-gradient(135deg,#0a3a63,#1fa3a8)"; sec.append(h("p", { class: "sub" }, s.title || ""), h("h1", {}, s.subtitle || "")); }
   else {
     sec.append(h("h2", {}, s.title || ""));

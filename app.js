@@ -319,10 +319,14 @@ function home() {
   stopAudio();
   const tile = (ic, t, d, fn) => h("button", { class: "card tile", onclick: fn }, h("div", { class: "ic" }, h("i", { class: "bi " + ic })), h("b", {}, t), h("span", { class: "muted" }, d));
   const rem = reminderText();
-  show(h("h1", {}, `Xin chào, ${user}`),
-    h("div", { class: "hero" }, h("h2", {}, "Chương trình đào tạo tiếng Anh hàng hải 2027"),
-      h("p", {}, "Ôn tập mỗi tháng · Kiểm tra cuối quý · Thu âm bản tin NAV"), h("div", { class: "alert-line" }, h("i", { class: "bi bi-bell", style: "margin-right:6px" }), rem)),
-    h("div", { class: "hrow" }, btn("Đổi tên", "", () => { user = ""; store.set("me_user", ""); pickName(); })),
+  show(h("section", { class: "stage" },
+      h("p", { class: "eyebrow" }, `Xin chào, ${user}`),
+      h("h1", {}, "Tiếng Anh", h("br"), "Hàng hải"),
+      h("p", { class: "lead" }, "Chương trình đào tạo 2027 · Ôn tập mỗi tháng · Kiểm tra cuối quý · Thu âm bản tin NAV"),
+      h("div", { class: "alert-line" }, h("i", { class: "bi bi-bell" }), rem),
+      h("div", { class: "cta" }, btn("Ôn tập & Kiểm tra", "primary", quizHome), btn("Thu âm bản tin NAV", "", navPage)),
+      h("a", { class: "scrollhint", href: "#prog", title: "Xem chương trình", onclick: e => { e.preventDefault(); const t = document.getElementById("prog"); if (t) t.scrollIntoView({ behavior: "smooth" }); } }, h("i", { class: "bi bi-chevron-double-down" }))),
+    h("div", { class: "sec", id: "prog" }, "Chương trình đào tạo"),
     h("div", { class: "grid" },
       tile("bi-life-preserver", "Nghe cấp cứu", "Quý III · Nghe tin Mayday/Pan-Pan, điền phiếu ghi tin (có Correction).", lessonList),
       tile("bi-alphabet-uppercase", "Đánh vần", "Quý IV · Nghe phiên âm, ghi tên tàu, hô hiệu, MMSI, tọa độ.", spellList),
@@ -336,7 +340,7 @@ function home() {
       tile("bi-file-earmark-word", "Đề kiểm tra (Word)", "Tải đề theo quý để làm trong buổi đào tạo.", examsPage),
       tile("bi-bar-chart-line", "Báo cáo cả đài", "Bảng kết quả ôn tập, kiểm tra quý và điểm NAV.", reportPage),
       tile("bi-clipboard-data", "Kết quả của tôi", "Xem các lần làm bài đã lưu.", myResults)),
-    h("p", { class: "muted", style: "text-align:right;margin-top:24px" }, h("a", { href: "#", onclick: e => { e.preventDefault(); adminPage(); } }, h("i", { class: "bi bi-gear" }), " Quản trị")));
+    h("div", { class: "hrow", style: "justify-content:space-between;margin-top:26px" }, btn("Đổi tên", "", () => { user = ""; store.set("me_user", ""); pickName(); }), h("a", { href: "#", class: "muted", onclick: e => { e.preventDefault(); adminPage(); } }, h("i", { class: "bi bi-gear" }), " Quản trị")));
 }
 
 /* ---------------------------------------------------------------- nghe cấp cứu */
