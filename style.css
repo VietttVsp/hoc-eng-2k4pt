@@ -41,7 +41,7 @@ footer.foot a{color:var(--muted);letter-spacing:.1em}
 .stage{position:relative;min-height:calc(100vh - 150px);display:flex;flex-direction:column;justify-content:center;padding:20px 0 40px;margin-bottom:10px}
 .stage .eyebrow{font-size:12px;letter-spacing:.3em;text-transform:uppercase;color:var(--acc);margin:0 0 18px;display:flex;align-items:center;gap:14px}
 .stage .eyebrow::before{content:"";width:44px;height:1px;background:var(--acc)}
-.stage h1{font-size:clamp(38px,7.4vw,92px);line-height:1.02;font-weight:700;letter-spacing:.05em;margin:0 0 22px;text-shadow:0 4px 40px rgba(0,0,0,.6)}
+.stage h1{font-size:clamp(30px,5.6vw,72px);line-height:1.08;font-weight:700;letter-spacing:.05em;margin:0 0 26px;max-width:880px;text-shadow:0 4px 40px rgba(0,0,0,.6)}
 .stage .lead{max-width:560px;color:#c5d2df;font-size:17px;margin:0 0 26px;letter-spacing:.02em}
 .stage .alert-line{display:inline-flex;align-items:center;gap:10px;max-width:640px;border-left:2px solid var(--warn);background:var(--glass);backdrop-filter:blur(8px);padding:10px 16px;font-size:14px;margin-bottom:30px}
 .stage .alert-line i{color:var(--warn);animation:bell 3.5s ease-in-out infinite;transform-origin:50% 0}

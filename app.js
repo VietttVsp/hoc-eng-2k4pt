@@ -187,7 +187,7 @@ function formBlock(fields, optMap) {
 
 
 /* ---------------------------------------------------------------- ôn tập tháng & kiểm tra quý */
-const SCH = Object.assign({ test_months: [3, 6, 9, 12], open_day: 8, close_day: 10, mode: "schedule", monthly_required: 1 }, D.schedule || {});
+const SCH = Object.assign({ test_months: [3, 6, 9, 12], open_day: 8, close_day: 10, mode: "schedule", monthly_required: 1, review_from: "2027-01" }, D.schedule || {});
 const ROMAN = { 1: "I", 2: "II", 3: "III", 4: "IV" };
 const REVIEW_KIND = "Ôn tập tháng", TEST_KIND = "Kiểm tra quý";
 const today = () => window.__today ? new Date(window.__today + "T12:00:00") : new Date();
@@ -202,6 +202,7 @@ function testWindow(d) {
   }
   return { open, quarter: q, year: d.getFullYear(), closeDay: SCH.close_day, month: m, next };
 }
+const reviewDue = (y, m) => `${y}-${String(m).padStart(2, "0")}` >= (SCH.review_from || "0000-00");
 const fmtDM = (day, m) => `${String(day).padStart(2, "0")}/${String(m).padStart(2, "0")}`;
 function currentReview(d) {
   const packs = (D.reviews || {}).packs || []; if (!packs.length) return null;
@@ -251,28 +252,37 @@ function gradeQuiz(q, values) {
 }
 window.__quiz = { buildQuiz, gradeQuiz, testWindow, partFields };
 
-function quizHome() {
+const mm = d => String(d.getMonth() + 1).padStart(2, "0");
+function reviewPage() {
   stopAudio();
-  const d = today(), win = testWindow(d), pack = currentReview(d), test = D.tests.find(t => t.quarter === win.quarter);
-  const n = reviewsThisMonth(d), need = SCH.monthly_required;
-  const rev = h("div", { class: "card" }, h("h2", {}, `Ôn tập tháng ${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`),
-    pack ? [h("p", {}, `Bài tháng này: ${pack.title} – đã làm ${n} lần (${n >= need ? "đủ yêu cầu ✔" : "chưa đủ yêu cầu"}).`),
-      h("div", { class: "hrow" }, btn("Làm bài ôn tập", "primary", () => runQuiz(REVIEW_KIND, `${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()} – ${pack.title}`, pack)))]
-      : h("p", { class: "muted" }, "Chưa có bài ôn tập."));
+  const d = today(), pack = currentReview(d), n = reviewsThisMonth(d), need = SCH.monthly_required, due = reviewDue(d.getFullYear(), d.getMonth() + 1);
+  const parts = pack ? (pack.parts || []).map(p => p.type === "match" ? "nối từ" : p.type === "cloze" ? "điền từ vào câu" : p.type === "lesson" ? "nghe điền từ" : "").filter((x, i, a) => x && a.indexOf(x) === i) : [];
+  show(backBtn(home), h("h1", {}, "Ôn tập"),
+    h("p", { class: "muted" }, `Mỗi tháng làm tối thiểu ${need} lần. Có thể làm lại nhiều lần, hệ thống ghi nhận mọi lần làm.`),
+    h("div", { class: "card" }, h("h2", {}, `Bài ôn tập tháng ${mm(d)}/${d.getFullYear()}`),
+      pack ? [h("p", {}, pack.title, h("br"), h("span", { class: "muted" }, `Gồm: ${parts.join(", ")} · đạt từ ${pack.pass_percent || 80}%`)),
+        h("p", {}, due ? `Tháng này bạn đã làm ${n} lần (${n >= need ? "đủ yêu cầu ✔" : "chưa đủ yêu cầu"}).` : "Tháng này được miễn bắt buộc, bạn vẫn có thể làm thử."),
+        h("div", { class: "hrow" }, btn("Bắt đầu ôn tập", "primary", () => runQuiz(REVIEW_KIND, `${mm(d)}/${d.getFullYear()} – Ôn tập: ${pack.title}`, pack)))]
+        : h("p", { class: "muted" }, "Chưa có bài ôn tập.")));
+}
+function testPage() {
+  stopAudio();
+  const d = today(), win = testWindow(d), test = D.tests.find(t => t.quarter === win.quarter);
   const tc = h("div", { class: "card" }, h("h2", {}, `Kiểm tra Quý ${ROMAN[win.quarter]}/${d.getFullYear()}`));
   if (!test) tc.append(h("p", { class: "muted" }, "Chưa có đề kiểm tra cho quý này."));
   else {
     const title = testTitle(test, d.getFullYear()), done = testTaken(title);
+    tc.append(h("p", { class: "muted" }, test.title));
     if (done) tc.append(h("p", {}, done.error ? "Hệ thống ghi nhận bạn đã nộp bài kiểm tra này trước đó." :
       `Bạn đã nộp lúc ${done.time}: ${done.total ? Math.round(100 * done.correct / done.total) : 0}% – ${done.passed ? "ĐẠT" : "CHƯA ĐẠT"}.`));
-    else if (win.open) tc.append(h("p", {}, `ĐANG MỞ${SCH.mode === "schedule" ? " đến hết ngày " + fmtDM(win.closeDay, win.month) : ""}. ${test.title}. Chỉ được làm một lần.`),
+    else if (win.open) tc.append(h("p", {}, `ĐANG MỞ${SCH.mode === "schedule" ? " đến hết ngày " + fmtDM(win.closeDay, win.month) : ""}. Chỉ được làm một lần, đạt từ ${test.pass_percent || 80}%.`),
       h("div", { class: "hrow" }, btn("Bắt đầu kiểm tra", "primary", () => { if (confirm("Bài kiểm tra chỉ được làm một lần. Bắt đầu ngay?")) runQuiz(TEST_KIND, title, test); })));
-    else tc.append(h("p", { class: "muted" }, `Chưa đến ngày mở. Lần mở tới: ${win.next ? win.next.toLocaleDateString("vi-VN") : "—"}.`));
+    else tc.append(h("p", {}, `Chưa đến ngày mở. Lần mở tới: ${win.next ? win.next.toLocaleDateString("vi-VN") : "—"}.`));
   }
-  show(backBtn(home), h("h1", {}, "Ôn tập & Kiểm tra"),
-    h("p", { class: "muted" }, `Ôn tập tối thiểu ${need} lần mỗi tháng. Kiểm tra quý mở từ ngày ${SCH.open_day} đến hết ngày ${SCH.close_day} của tháng ${SCH.test_months.join(", ")}. Phần thu âm bản tin NAV làm ở thẻ “Thu âm bản tin NAV” và được người phụ trách chấm riêng.`),
-    rev, tc);
+  show(backBtn(home), h("h1", {}, "Kiểm tra quý"),
+    h("p", { class: "muted" }, `Mở từ ngày ${SCH.open_day} đến hết ngày ${SCH.close_day} của tháng ${SCH.test_months.join(", ")}. Mỗi người làm một lần.`), tc);
 }
+const quizHome = reviewPage;
 function runQuiz(kind, title, defn) {
   const q = buildQuiz(defn); let done = false; const forms = [], out = h("div"), body = [];
   q.parts.forEach(p => {
@@ -283,7 +293,7 @@ function runQuiz(kind, title, defn) {
     });
   });
   const main = btn("Nộp bài và chấm điểm", "primary", () => {
-    if (done) return quizHome();
+    if (done) return home();
     stopAudio(); let i = 0; const values = [];
     q.parts.forEach(p => { let v = []; p.groups.forEach(() => { v = v.concat(forms[i++].values()); }); values.push(v); });
     const g = gradeQuiz(q, values); i = 0;
@@ -311,36 +321,35 @@ function pickName() {
 }
 function reminderText() {
   const d = today(), win = testWindow(d), pack = currentReview(d), t = D.tests.find(x => x.quarter === win.quarter), a = [];
-  if (pack && reviewsThisMonth(d) < SCH.monthly_required) a.push("Tháng này bạn chưa làm bài ôn tập.");
+  if (pack && reviewDue(d.getFullYear(), d.getMonth() + 1) && reviewsThisMonth(d) < SCH.monthly_required) a.push("Tháng này bạn chưa làm bài ôn tập.");
   if (t && win.open && !testTaken(testTitle(t, d.getFullYear()))) a.push("📣 Đang mở kiểm tra quý!");
   return a.length ? a.join(" ") : "Ôn tập mỗi tháng; kiểm tra cuối quý mở từ ngày 8 đến hết ngày 10.";
 }
+const SHOW_PROGRAM = false;   // đặt true để hiện lại các ô học liệu (nghe cấp cứu, đánh vần, ...)
 function home() {
   stopAudio();
   const tile = (ic, t, d, fn) => h("button", { class: "card tile", onclick: fn }, h("div", { class: "ic" }, h("i", { class: "bi " + ic })), h("b", {}, t), h("span", { class: "muted" }, d));
-  const rem = reminderText();
-  show(h("section", { class: "stage" },
-      h("p", { class: "eyebrow" }, `Xin chào, ${user}`),
-      h("h1", {}, "Tiếng Anh", h("br"), "Hàng hải"),
-      h("p", { class: "lead" }, "Chương trình đào tạo 2027 · Ôn tập mỗi tháng · Kiểm tra cuối quý · Thu âm bản tin NAV"),
-      h("div", { class: "alert-line" }, h("i", { class: "bi bi-bell" }), rem),
-      h("div", { class: "cta" }, btn("Ôn tập & Kiểm tra", "primary", quizHome), btn("Thu âm bản tin NAV", "", navPage)),
-      h("a", { class: "scrollhint", href: "#prog", title: "Xem chương trình", onclick: e => { e.preventDefault(); const t = document.getElementById("prog"); if (t) t.scrollIntoView({ behavior: "smooth" }); } }, h("i", { class: "bi bi-chevron-double-down" }))),
-    h("div", { class: "sec", id: "prog" }, "Chương trình đào tạo"),
-    h("div", { class: "grid" },
+  const rem = reminderText(), d0 = today(), win = testWindow(d0), tOpen = win.open && D.tests.some(t => t.quarter === win.quarter);
+  const program = (SHOW_PROGRAM || window.__showProgram === true) ? h("div", { class: "grid" },
       tile("bi-life-preserver", "Nghe cấp cứu", "Quý III · Nghe tin Mayday/Pan-Pan, điền phiếu ghi tin (có Correction).", lessonList),
       tile("bi-alphabet-uppercase", "Đánh vần", "Quý IV · Nghe phiên âm, ghi tên tàu, hô hiệu, MMSI, tọa độ.", spellList),
       tile("bi-link-45deg", "Nối thuật ngữ SMCP", "Quý II · Bài 11: nối đúng 10/10 ngay lần đầu.", () => matching("bai11")),
       tile("bi-input-cursor-text", "Đặt từ vào câu", "Quý II · Chọn từ SMCP hoàn chỉnh câu cấp cứu.", () => cloze("bai11")),
       tile("bi-chat-dots", "Tiếng Anh giao tiếp", "Chào hỏi, giờ giấc, điện thoại, giao ca, thời tiết, phương hướng.", dailyList),
       tile("bi-headset", "Hội thoại tàu – bờ", "Nghe hội thoại, chép từ còn thiếu.", dictList),
-      tile("bi-calendar-check", "Ôn tập & Kiểm tra", "Ôn tập mỗi tháng; kiểm tra cuối quý mở từ ngày 8 đến hết ngày 10.", quizHome),
-      tile("bi-mic", "Thu âm bản tin NAV", "Đọc bản tin, thu âm và nộp bài ngay trên web.", navPage),
       tile("bi-easel", "Thuyết trình", "Slide đào tạo thuật ngữ, phiên âm, tin cấp cứu.", presentPage),
       tile("bi-file-earmark-word", "Đề kiểm tra (Word)", "Tải đề theo quý để làm trong buổi đào tạo.", examsPage),
-      tile("bi-bar-chart-line", "Báo cáo cả đài", "Bảng kết quả ôn tập, kiểm tra quý và điểm NAV.", reportPage),
-      tile("bi-clipboard-data", "Kết quả của tôi", "Xem các lần làm bài đã lưu.", myResults)),
-    h("div", { class: "hrow", style: "justify-content:space-between;margin-top:26px" }, btn("Đổi tên", "", () => { user = ""; store.set("me_user", ""); pickName(); }), h("a", { href: "#", class: "muted", onclick: e => { e.preventDefault(); adminPage(); } }, h("i", { class: "bi bi-gear" }), " Quản trị")));
+      tile("bi-clipboard-data", "Kết quả của tôi", "Xem các lần làm bài đã lưu.", myResults))
+    : h("p", { class: "muted", style: "margin:6px 0 0" }, "Nội dung chương trình đào tạo sẽ được cập nhật tại đây.");
+  show(h("section", { class: "stage" },
+      h("p", { class: "eyebrow" }, `Xin chào, ${user}`),
+      h("h1", {}, "Chương trình đào tạo Khai thác viên PTR"),
+      h("div", { class: "alert-line" }, h("i", { class: "bi bi-bell" }), rem),
+      h("div", { class: "cta" }, btn("Ôn tập", "primary", reviewPage), btn(tOpen ? "Kiểm tra quý · đang mở" : "Kiểm tra quý", tOpen ? "primary" : "", testPage), btn("Thu âm bản tin NAV", "", navPage)),
+      h("a", { class: "scrollhint", href: "#prog", title: "Xem thêm", onclick: e => { e.preventDefault(); const t = document.getElementById("prog"); if (t) t.scrollIntoView({ behavior: "smooth" }); } }, h("i", { class: "bi bi-chevron-double-down" }))),
+    h("div", { class: "sec", id: "prog" }, "Chương trình đào tạo"), program,
+    h("div", { class: "hrow", style: "justify-content:space-between;margin-top:26px" }, h("span", { class: "hrow", style: "margin:0" }, btn("Đổi tên", "", () => { user = ""; store.set("me_user", ""); pickName(); }), btn("Báo cáo cả đài", "", reportPage)),
+      h("a", { href: "#", class: "muted", onclick: e => { e.preventDefault(); adminPage(); } }, h("i", { class: "bi bi-gear" }), " Quản trị")));
 }
 
 /* ---------------------------------------------------------------- nghe cấp cứu */

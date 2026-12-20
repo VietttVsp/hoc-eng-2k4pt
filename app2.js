@@ -1,6 +1,6 @@
 /* Tiếng Anh Hàng Hải – bản web, phần 2: nội dung trực tuyến, thuyết trình, đề Word, thu âm NAV, báo cáo cả đài, quản trị. */
 "use strict";
-const DEFAULT_SCH = { test_months: [3, 6, 9, 12], open_day: 8, close_day: 10, mode: "schedule", monthly_required: 1, nav_required: true, nav_pass_percent: 80 };
+const DEFAULT_SCH = { test_months: [3, 6, 9, 12], open_day: 8, close_day: 10, mode: "schedule", monthly_required: 1, review_from: "2027-01", nav_required: true, nav_pass_percent: 80 };
 const LIVE_KEY = "me_live";
 const ss = { get(k) { try { return sessionStorage.getItem(k) || ""; } catch (e) { return ""; } }, set(k, v) { try { sessionStorage.setItem(k, v); } catch (e) {} } };
 
@@ -157,7 +157,7 @@ function summarize(records, year, quarter) {
   const rows = [];
   for (const u of by.values()) {
     const rv = {}; months.forEach(m => rv[m] = u.recs.filter(r => r.kind === REVIEW_KIND && r.m === m).length);
-    const reviewsOk = months.filter(m => rv[m] >= SCH.monthly_required).length;
+    const dueM = months.filter(m => reviewDue(year, m)), reviewsOk = dueM.filter(m => rv[m] >= SCH.monthly_required).length;
     const tests = u.recs.filter(r => r.kind === TEST_KIND).sort((a, b) => String(a.time).localeCompare(String(b.time))), test = tests[0] || null;
     const navs = u.recs.filter(r => r.kind === "Thu âm NAV"), graded = navs.filter(r => r.total === 100).sort((a, b) => String(a.time).localeCompare(String(b.time))), nav = graded[graded.length - 1] || null;
     const navSub = navs.some(r => r.total !== 100), navOk = nav && nav.correct >= SCH.nav_pass_percent;
@@ -167,7 +167,7 @@ function summarize(records, year, quarter) {
     else if (SCH.nav_required && !navOk) verdict = "Chưa đạt NAV"; else verdict = "Đạt";
     const passedTitles = new Set(u.recs.filter(r => r.passed === true).map(r => r.title));
     const need = [...new Set(u.recs.filter(r => r.passed === false && ![REVIEW_KIND, TEST_KIND, "Thu âm NAV"].includes(r.kind) && !passedTitles.has(r.title)).map(r => r.title))];
-    rows.push({ name: u.name, rv, reviewsOk, months: months.length, testPct: test && test.total ? Math.round(100 * test.correct / test.total) : null,
+    rows.push({ name: u.name, rv, reviewsOk, months: dueM.length, testPct: test && test.total ? Math.round(100 * test.correct / test.total) : null,
       testPassed: test ? !!test.passed : null, navScore: nav ? nav.correct : null, verdict, need, detail: test ? parseDetail(test.detail) : [] });
   }
   rows.sort((a, b) => a.name.localeCompare(b.name, "vi"));
