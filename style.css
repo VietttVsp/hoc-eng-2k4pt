@@ -5,11 +5,11 @@
   --acc:#4fc3f7;--acc2:#1fa3a8;--ok:#3ddc97;--bad:#ff6b5e;--warn:#f2b84b;
   --glass:rgba(5,12,21,.66);--glass2:rgba(255,255,255,.05);
   --bs-body-bg:#02060c;--bs-body-color:#e9f0f7;--bs-primary:#4fc3f7;--bs-primary-rgb:79,195,247;--bs-link-color:#4fc3f7;--bs-link-hover-color:#9fdcfb;
-  --bs-body-font-family:"Be Vietnam Pro","Segoe UI",Roboto,Arial,sans-serif;--bs-border-color:rgba(255,255,255,.16);
+  --bs-body-font-family:"Barlow","Segoe UI",Roboto,Arial,sans-serif;--head:"Barlow Condensed","Barlow",Arial Narrow,sans-serif;--bs-border-color:rgba(255,255,255,.16);
 }
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
-body{margin:0;font-family:var(--bs-body-font-family);background:var(--bg);color:var(--ink);font-size:16px;line-height:1.55}
+body{margin:0;font-family:var(--bs-body-font-family);background:var(--bg);color:var(--ink);font-size:17px;line-height:1.5}
 a{color:var(--acc)}
 .muted{color:var(--muted)!important}
 h1{color:#fff;margin:.1em 0 .35em;font-size:30px;font-weight:700;text-transform:uppercase;letter-spacing:.07em}
@@ -193,3 +193,25 @@ html.nofx #fx .stars,html.nofx #fx .lay,html.nofx #fx .beacon,html.nofx #fx .gli
 html.nofx *{animation:none!important}
 @media(max-width:640px){#fx .beacon{display:none}#fx .moon{width:54px;height:54px;right:8%}}
 @media(prefers-reduced-motion:reduce){#fx .drift,#fx .sail,#fx .bob,#fx .smoke circle,#fx .arcs path,#fx .stars i,#fx .glint,.brand .logo::before,.brand .logo::after,.stage::after{animation:none}}
+
+/* phông chữ hàng hải: Barlow Condensed cho tiêu đề, nhãn, nút */
+h1,h2,.btn,.brand,.stage .eyebrow,.sec,.group,.tile b,.tile::before,table.t th,.tag,#sync,.reveal h1,.reveal h2,.reveal h3,.banner,.numb{font-family:var(--head)}
+h1{letter-spacing:.06em}
+.btn{font-size:15px;letter-spacing:.14em;font-weight:600}
+.brand{font-size:19px;letter-spacing:.16em;font-weight:700}
+.brand small{font-family:"Barlow",sans-serif;font-size:11px}
+.stage h1{font-weight:700;letter-spacing:.04em;font-size:clamp(46px,9vw,124px);line-height:.98;max-width:none}
+.stage .eyebrow{font-size:16px;letter-spacing:.3em;font-weight:500}
+.sec{font-size:15px;letter-spacing:.32em}
+h2{font-size:18px;letter-spacing:.14em}
+.tile b{font-size:19px;font-weight:600;letter-spacing:.08em}
+table.t th{font-size:14px;letter-spacing:.1em}
+.stage .lead{font-size:19px}
+@media(max-width:640px){.brand{font-size:16px}.stage h1{font-size:clamp(42px,15vw,70px)}}
+
+#bugBtn{display:inline-flex;align-items:center;gap:7px;background:transparent;color:#fff;border:1px solid rgba(255,255,255,.4);border-radius:2px;padding:4px 12px;font-family:var(--head);font-size:14px;letter-spacing:.14em;text-transform:uppercase;font-weight:600;cursor:pointer;transition:all .2s}
+#bugBtn:hover{background:#fff;color:#02101c}
+.bugbox{position:fixed;inset:0;z-index:300;background:rgba(2,6,12,.72);backdrop-filter:blur(6px);display:grid;place-items:center;padding:16px}
+.bugcard{width:min(520px,100%);background:#07121f;border:1px solid var(--line);border-top:2px solid var(--acc);padding:26px;box-shadow:0 30px 80px rgba(0,0,0,.6)}
+@media(max-width:640px){#bugBtn span{display:none}#bugBtn{padding:6px 9px}}
+@media print{#bugBtn,.bugbox{display:none!important}}

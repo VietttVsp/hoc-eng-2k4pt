@@ -343,7 +343,8 @@ function home() {
     : h("p", { class: "muted", style: "margin:6px 0 0" }, "Nội dung chương trình đào tạo sẽ được cập nhật tại đây.");
   show(h("section", { class: "stage" },
       h("p", { class: "eyebrow" }, `Xin chào, ${user}`),
-      h("h1", {}, "Chương trình đào tạo Khai thác viên PTR"),
+      h("h1", {}, "Đào tạo", h("br"), "Khai thác viên PTR"),
+      h("p", { class: "lead" }, "Ôn luyện SMCP về sự cố, cấp cứu và tai nạn trên biển · Đài TTDH Phan Thiết"),
       h("div", { class: "alert-line" }, h("i", { class: "bi bi-bell" }), rem),
       h("div", { class: "cta" }, btn("Ôn tập", "primary", reviewPage), btn(tOpen ? "Kiểm tra quý · đang mở" : "Kiểm tra quý", tOpen ? "primary" : "", testPage), btn("Thu âm bản tin NAV", "", navPage)),
       h("a", { class: "scrollhint", href: "#prog", title: "Xem thêm", onclick: e => { e.preventDefault(); const t = document.getElementById("prog"); if (t) t.scrollIntoView({ behavior: "smooth" }); } }, h("i", { class: "bi bi-chevron-double-down" }))),

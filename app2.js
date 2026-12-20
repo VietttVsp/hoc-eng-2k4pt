@@ -145,13 +145,14 @@ function navRecord(item) {
 /* ---------------------------------------------------------------- báo cáo cả đài */
 const normName = n => String(n || "").normalize("NFC").replace(/\s+/g, " ").trim().toLowerCase();
 const passedOf = p => (p === true || String(p).toLowerCase() === "true") ? true : (p === false || String(p).toLowerCase() === "false") ? false : null;
+const BUG_KIND = "Báo lỗi";
 function parseDetail(d) { try { const x = typeof d === "string" ? JSON.parse(d) : d; return Array.isArray(x) ? x : []; } catch (e) { return []; } }
 function summarize(records, year, quarter) {
   const months = [1, 2, 3].map(i => (quarter - 1) * 3 + i), by = new Map();
   const get = n => { const k = normName(n); if (!by.has(k)) by.set(k, { name: String(n).replace(/\s+/g, " ").trim(), recs: [] }); return by.get(k); };
   (D.roster || []).forEach(n => { if (normName(n)) get(n); });
   records.forEach(r => {
-    if (!r.name || !r.time) return; const y = +String(r.time).slice(0, 4), m = +String(r.time).slice(5, 7);
+    if (!r.name || !r.time || r.kind === BUG_KIND) return; const y = +String(r.time).slice(0, 4), m = +String(r.time).slice(5, 7);
     const u = get(r.name); if (y === year && Math.ceil(m / 3) === quarter) u.recs.push({ ...r, m, passed: passedOf(r.passed), correct: +r.correct || 0, total: +r.total || 0 });
   });
   const rows = [];
@@ -234,6 +235,7 @@ function adminPage() {
   show(backBtn(home), h("h1", {}, "Quản trị"), h("p", { class: "muted" }, "Sửa xong bấm Lưu: nội dung lên Google Drive và các máy khai thác viên tự nhận bản mới lần mở web tới, không cần upload GitHub."),
     h("div", { class: "grid" },
       t("bi-bar-chart-line", "Báo cáo quý", "Ôn tập, kiểm tra, NAV; xuất CSV, in.", reportPage),
+      t("bi-bug", "Báo lỗi từ khai thác viên", "Xem các báo lỗi, góp ý đã gửi về.", adminBugs),
       t("bi-mic", "Chấm bản thu NAV", "Nghe bản thu, cho điểm, ghi nhận xét.", adminNav),
       t("bi-calendar-event", "Lịch kiểm tra", "Ngày mở/đóng, số lần ôn tập, điểm đạt NAV.", editSchedule),
       t("bi-arrow-repeat", "Bài ôn tập tháng", "Thêm/sửa các bài ôn ngắn.", () => editPacks()),
@@ -429,4 +431,37 @@ async function adminNav() {
 }
 
 /* ---------------------------------------------------------------- khởi động */
+/* ---- nút Báo lỗi ---- */
+function bugDialog() {
+  if (document.getElementById("bugBox")) return;
+  const cat = h("select", {}, ["Nội dung bài sai hoặc thiếu", "Không nghe được âm thanh", "Không thu âm / không nộp được bài", "Lỗi hiển thị trên màn hình", "Góp ý khác"].map(x => h("option", { value: x }, x)));
+  const msg = h("textarea", { rows: 5, maxlength: 600, placeholder: "Mô tả ngắn: bạn đang làm bài nào, thấy lỗi gì…" });
+  const note = h("p", { class: "muted", style: "margin:8px 0 0;font-size:14px" }, "Hệ thống tự gửi kèm tên, trang đang mở và loại thiết bị.");
+  const box = h("div", { class: "bugbox", id: "bugBox", role: "dialog", "aria-modal": "true" },
+    h("div", { class: "bugcard" }, h("h2", { style: "margin-top:0" }, h("i", { class: "bi bi-bug" }), " Báo lỗi / góp ý"),
+      h("div", { class: "ff" }, h("label", {}, "Loại lỗi"), cat), h("div", { class: "ff" }, h("label", {}, "Mô tả"), msg), note,
+      h("div", { class: "hrow" }, btn("Gửi báo lỗi", "primary", () => {
+        const text = msg.value.trim(); if (text.length < 5) { note.textContent = "Vui lòng mô tả ít nhất vài từ."; note.style.color = "var(--bad)"; return; }
+        const h1 = document.querySelector("#app h1"), page = h1 ? h1.innerText.replace(/\s+/g, " ").slice(0, 80) : "Trang chủ";
+        const rec = { id: uid(), time: nowStr(), name: user || "(chưa nhập tên)", kind: BUG_KIND, title: cat.value, correct: 0, total: 0, source: "web", v: D.version || "",
+          detail: [{ msg: text, page, ua: navigator.userAgent.slice(0, 120), screen: `${innerWidth}x${innerHeight}` }] };
+        const q = queue(); q.push(rec); store.set("me_queue", q); flush();
+        box.querySelector(".bugcard").replaceChildren(h("h2", { style: "margin-top:0" }, h("i", { class: "bi bi-check-circle" }), " Đã ghi nhận"),
+          h("p", {}, "Cảm ơn bạn. Báo lỗi đã được gửi về người phụ trách" + (navigator.onLine ? "." : " (sẽ tự gửi khi có mạng).")), h("div", { class: "hrow" }, btn("Đóng", "", () => box.remove())));
+      }), btn("Hủy", "", () => box.remove()))));
+  box.addEventListener("click", e => { if (e.target === box) box.remove(); });
+  document.addEventListener("keydown", function esc(e) { if (e.key === "Escape") { box.remove(); document.removeEventListener("keydown", esc); } });
+  document.body.append(box); msg.focus();
+}
+async function adminBugs() {
+  show(backBtn(adminPage), h("h1", {}, "Báo lỗi"), h("p", { class: "muted" }, "Đang tải…"));
+  try {
+    const rows = (await fetchResults(adminKey())).filter(r => r.kind === BUG_KIND).sort((a, b) => String(b.time).localeCompare(String(a.time)));
+    const tb = h("table", { class: "t rep" }, h("tr", {}, ["Thời gian", "Người gửi", "Loại", "Nội dung", "Trang", "Thiết bị"].map(x => h("th", {}, x))),
+      rows.map(r => { const d = parseDetail(r.detail)[0] || {}; return h("tr", {}, h("td", {}, r.time), h("td", {}, r.name), h("td", {}, r.title), h("td", {}, d.msg || ""), h("td", {}, d.page || ""), h("td", { class: "muted" }, `${d.screen || ""} ${(d.ua || "").replace(/^Mozilla\/5.0 /, "").slice(0, 60)}`)); }));
+    show(backBtn(adminPage), h("h1", {}, "Báo lỗi"), h("p", { class: "muted" }, `${rows.length} báo lỗi, mới nhất ở trên.`), rows.length ? tb : h("p", {}, "Chưa có báo lỗi nào."));
+  } catch (e) { show(backBtn(adminPage), h("h1", {}, "Báo lỗi"), h("p", { class: "fail" }, "Không tải được: " + e.message)); }
+}
+document.getElementById("bugBtn").addEventListener("click", bugDialog);
+
 if (!window.__noAutoStart) { applyCached(); user ? home() : pickName(); flush(); loadLive(); }
