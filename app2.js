@@ -1,6 +1,6 @@
 /* Tiếng Anh Hàng Hải – bản web, phần 2: nội dung trực tuyến, thuyết trình, đề Word, thu âm MSI, báo cáo cả đài, quản trị. */
 "use strict";
-const DEFAULT_SCH = { test_months: [3, 6, 9, 12], open_day: 8, close_day: 10, mode: "schedule", monthly_required: 1, review_from: "2027-01", nav_required: true, nav_pass_percent: 80 };
+const DEFAULT_SCH = { test_months: [3, 6, 9, 12], open_day: 1, close_day: 10, mode: "schedule", monthly_required: 0, review_from: "2027-01", nav_required: true, nav_pass_percent: 80 };
 const LIVE_KEY = "me_live";
 const ss = { get(k) { try { return sessionStorage.getItem(k) || ""; } catch (e) { return ""; } }, set(k, v) { try { sessionStorage.setItem(k, v); } catch (e) {} } };
 
@@ -105,10 +105,10 @@ function msiOf(year, quarter) {
 function navPage() {
   const d = today(), q = Math.floor(d.getMonth() / 3) + 1, item = msiOf(d.getFullYear(), q);
   if (!item) return show(backBtn(home), h("h1", {}, "Thu âm bản tin MSI"), h("p", {}, "Chưa có bản tin nào."));
-  if (!isQuarterEnd(d)) {
+  if (!testWindow(d).open) {
     const nm = (SCH.test_months || []).slice().sort((x, y) => x - y).find(m => m > d.getMonth() + 1) || (SCH.test_months || [3])[0];
     return show(backBtn(home), h("h1", {}, "Thu âm bản tin MSI"), h("div", { class: "card" }, h("h2", { style: "margin-top:0" }, "Chưa đến tháng thu âm"),
-      h("p", {}, `Bản tin MSI chỉ thu âm vào tháng cuối quý (tháng ${(SCH.test_months || []).join(", ")}). Lần tới: tháng ${nm}.`), h("p", { class: "muted" }, "Trong các tháng khác, hãy làm bài ôn tập hằng tháng.")));
+      h("p", {}, `Thu âm bản tin MSI mở từ ngày ${SCH.open_day} đến hết ngày ${SCH.close_day} của tháng ${SCH.test_months.join(", ")}.` + (testWindow(d).next ? ` Lần tới: ${testWindow(d).next.toLocaleDateString("vi-VN")}.` : "")), h("p", { class: "muted" }, "Các thời gian khác, bạn vào mục Ôn tập để luyện thêm.")));
   }
   const title = navTitle(item), done = store.get("me_hist_" + user, []).filter(r => r.kind === "Thu âm NAV" && r.title === title);
   show(backBtn(home), h("h1", {}, "Thu âm bản tin MSI"),
@@ -192,8 +192,8 @@ function summarize(records, year, quarter) {
 }
 function summaryTable(rows, quarter) {
   const months = [1, 2, 3].map(i => (quarter - 1) * 3 + i);
-  return { head: ["Khai thác viên", ...months.map(m => `Ôn tập T${m}`), "Ôn tập đủ", "Kiểm tra quý (%)", "Kết quả kiểm tra", "Điểm MSI", "Kết luận", "Bài luyện chưa đạt"],
-    body: rows.map(r => [r.name, ...months.map(m => r.rv[m]), `${r.reviewsOk}/${r.months}`, r.testPct == null ? "" : r.testPct, r.testPassed == null ? "" : r.testPassed ? "Đạt" : "Chưa đạt",
+  return { head: ["Khai thác viên", ...months.map(m => `Ôn tập T${m}`), "Số tháng đã ôn", "Kiểm tra quý (%)", "Kết quả kiểm tra", "Điểm MSI", "Kết luận", "Bài luyện chưa đạt"],
+    body: rows.map(r => [r.name, ...months.map(m => r.rv[m]), `${months.filter(m => r.rv[m] > 0).length}/3`, r.testPct == null ? "" : r.testPct, r.testPassed == null ? "" : r.testPassed ? "Đạt" : "Chưa đạt",
       r.navScore == null ? "" : r.navScore, r.verdict, r.need.join("; ")]) };
 }
 const csvCell = v => { v = String(v); return /[",\n]/.test(v) || /^[=+\-@]/.test(v) ? '"' + (/^[=+\-@]/.test(v) ? "'" : "") + v.replace(/"/g, '""') + '"' : v; };

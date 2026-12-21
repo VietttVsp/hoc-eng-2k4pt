@@ -187,7 +187,7 @@ function formBlock(fields, optMap) {
 
 
 /* ---------------------------------------------------------------- ôn tập tháng & kiểm tra quý */
-const SCH = Object.assign({ test_months: [3, 6, 9, 12], open_day: 8, close_day: 10, mode: "schedule", monthly_required: 1, review_from: "2027-01" }, D.schedule || {});
+const SCH = Object.assign({ test_months: [3, 6, 9, 12], open_day: 1, close_day: 10, mode: "schedule", monthly_required: 0, review_from: "2027-01" }, D.schedule || {});
 const ROMAN = { 1: "I", 2: "II", 3: "III", 4: "IV" };
 const REVIEW_KIND = "Ôn tập tháng", TEST_KIND = "Kiểm tra quý";
 const today = () => window.__today ? new Date(window.__today + "T12:00:00") : new Date();
@@ -202,7 +202,7 @@ function testWindow(d) {
   }
   return { open, quarter: q, year: d.getFullYear(), closeDay: SCH.close_day, month: m, next };
 }
-const reviewDue = (y, m) => `${y}-${String(m).padStart(2, "0")}` >= (SCH.review_from || "0000-00") && !(SCH.test_months || []).includes(m);   // tháng cuối quý: làm kiểm tra quý + thu âm MSI, không bắt buộc ôn tập
+const reviewDue = (y, m) => `${y}-${String(m).padStart(2, "0")}` >= (SCH.review_from || "0000-00") && (SCH.monthly_required || 0) > 0 && !(SCH.test_months || []).includes(m);   // mặc định: ôn tập không bắt buộc
 const isQuarterEnd = d => (SCH.test_months || []).includes(d.getMonth() + 1);
 const fmtDM = (day, m) => `${String(day).padStart(2, "0")}/${String(m).padStart(2, "0")}`;
 function currentReview(d) {
@@ -259,10 +259,10 @@ function reviewPage() {
   const d = today(), pack = currentReview(d), n = reviewsThisMonth(d), need = SCH.monthly_required, due = reviewDue(d.getFullYear(), d.getMonth() + 1);
   const parts = pack ? (pack.parts || []).map(p => p.type === "match" ? "nối từ" : p.type === "cloze" ? "điền từ vào câu" : p.type === "lesson" ? "nghe điền từ" : "").filter((x, i, a) => x && a.indexOf(x) === i) : [];
   show(backBtn(home), h("h1", {}, "Ôn tập"),
-    h("p", { class: "muted" }, `Mỗi tháng làm tối thiểu ${need} lần. Có thể làm lại nhiều lần, hệ thống ghi nhận mọi lần làm.`),
+    h("p", { class: "muted" }, need > 0 ? `Mỗi tháng làm tối thiểu ${need} lần. Có thể làm lại nhiều lần, hệ thống ghi nhận mọi lần làm.` : "Ôn tập không bắt buộc. Bạn có thể vào ôn bất cứ lúc nào và làm lại nhiều lần; hệ thống ghi nhận mọi lần làm."),
     h("div", { class: "card" }, h("h2", {}, `Bài ôn tập tháng ${mm(d)}/${d.getFullYear()}`),
       pack ? [h("p", {}, pack.title, h("br"), h("span", { class: "muted" }, `Gồm: ${parts.join(", ")} · đạt từ ${pack.pass_percent || 80}%`)),
-        h("p", {}, due ? `Tháng này bạn đã làm ${n} lần (${n >= need ? "đủ yêu cầu ✔" : "chưa đủ yêu cầu"}).` : (isQuarterEnd(d) ? "Tháng cuối quý: bắt buộc là kiểm tra quý và thu âm MSI. Bài ôn tập chỉ để luyện thêm." : "Tháng này được miễn bắt buộc, bạn vẫn có thể làm thử.")),
+        h("p", {}, due ? `Tháng này bạn đã làm ${n} lần (${n >= need ? "đủ yêu cầu ✔" : "chưa đủ yêu cầu"}).` : `Tháng này bạn đã ôn ${n} lần.`),
         h("div", { class: "hrow" }, btn("Bắt đầu ôn tập", "primary", () => runQuiz(REVIEW_KIND, `${mm(d)}/${d.getFullYear()} – Ôn tập: ${pack.title}`, pack)))]
         : h("p", { class: "muted" }, "Chưa có bài ôn tập.")));
 }
@@ -324,8 +324,8 @@ function reminderText() {
   const d = today(), win = testWindow(d), pack = currentReview(d), t = D.tests.find(x => x.quarter === win.quarter), a = [];
   if (pack && reviewDue(d.getFullYear(), d.getMonth() + 1) && reviewsThisMonth(d) < SCH.monthly_required) a.push("Tháng này bạn chưa làm bài ôn tập.");
   if (t && win.open && !testTaken(testTitle(t, d.getFullYear()))) a.push("📣 Đang mở kiểm tra quý!");
-  if (isQuarterEnd(d) && !a.length) a.push(`Tháng cuối quý: làm kiểm tra quý (ngày ${SCH.open_day}–${SCH.close_day}) và thu âm bản tin MSI.`);
-  return a.length ? a.join(" ") : "Mỗi tháng làm bài ôn tập. Tháng cuối quý: kiểm tra quý và thu âm bản tin MSI.";
+  if (isQuarterEnd(d) && win.open && !a.length) a.push(`Tháng cuối quý: làm kiểm tra quý và thu âm bản tin MSI (ngày ${SCH.open_day}–${SCH.close_day}).`);
+  return a.length ? a.join(" ") : `Ôn tập tự do mỗi tháng. Kiểm tra quý và thu âm MSI mở ngày ${SCH.open_day}–${SCH.close_day} của tháng ${SCH.test_months.join(", ")}.`;
 }
 const SHOW_PROGRAM = false;   // đặt true để hiện lại các ô học liệu (nghe cấp cứu, đánh vần, ...)
 function home() {
@@ -348,7 +348,7 @@ function home() {
       h("h1", {}, "Đào tạo", h("br"), "Khai thác viên PTR"),
       h("p", { class: "lead" }, "Ôn luyện SMCP về sự cố, cấp cứu và tai nạn trên biển · Đài TTDH Phan Thiết"),
       h("div", { class: "alert-line" }, h("i", { class: "bi bi-bell" }), rem),
-      h("div", { class: "cta" }, btn("Ôn tập", "primary", reviewPage), btn(tOpen ? "Kiểm tra quý · đang mở" : "Kiểm tra quý", tOpen ? "primary" : "", testPage), btn("Thu âm bản tin MSI", isQuarterEnd(d0) ? "primary" : "", navPage)),
+      h("div", { class: "cta" }, btn("Ôn tập", "primary", reviewPage), btn(tOpen ? "Kiểm tra quý · đang mở" : "Kiểm tra quý", tOpen ? "primary" : "", testPage), btn("Thu âm bản tin MSI", tOpen ? "primary" : "", navPage)),
       h("a", { class: "scrollhint", href: "#prog", title: "Xem thêm", onclick: e => { e.preventDefault(); const t = document.getElementById("prog"); if (t) t.scrollIntoView({ behavior: "smooth" }); } }, h("i", { class: "bi bi-chevron-double-down" }))),
     h("div", { class: "sec", id: "prog" }, "Chương trình đào tạo"), program,
     h("div", { class: "hrow", style: "justify-content:space-between;margin-top:26px" }, h("span", { class: "hrow", style: "margin:0" }, btn("Đổi tên", "", () => { user = ""; store.set("me_user", ""); pickName(); }), btn("Báo cáo cả đài", "", reportPage)),
