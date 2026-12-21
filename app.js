@@ -202,7 +202,8 @@ function testWindow(d) {
   }
   return { open, quarter: q, year: d.getFullYear(), closeDay: SCH.close_day, month: m, next };
 }
-const reviewDue = (y, m) => `${y}-${String(m).padStart(2, "0")}` >= (SCH.review_from || "0000-00");
+const reviewDue = (y, m) => `${y}-${String(m).padStart(2, "0")}` >= (SCH.review_from || "0000-00") && !(SCH.test_months || []).includes(m);   // tháng cuối quý: làm kiểm tra quý + thu âm MSI, không bắt buộc ôn tập
+const isQuarterEnd = d => (SCH.test_months || []).includes(d.getMonth() + 1);
 const fmtDM = (day, m) => `${String(day).padStart(2, "0")}/${String(m).padStart(2, "0")}`;
 function currentReview(d) {
   const packs = (D.reviews || {}).packs || []; if (!packs.length) return null;
@@ -261,7 +262,7 @@ function reviewPage() {
     h("p", { class: "muted" }, `Mỗi tháng làm tối thiểu ${need} lần. Có thể làm lại nhiều lần, hệ thống ghi nhận mọi lần làm.`),
     h("div", { class: "card" }, h("h2", {}, `Bài ôn tập tháng ${mm(d)}/${d.getFullYear()}`),
       pack ? [h("p", {}, pack.title, h("br"), h("span", { class: "muted" }, `Gồm: ${parts.join(", ")} · đạt từ ${pack.pass_percent || 80}%`)),
-        h("p", {}, due ? `Tháng này bạn đã làm ${n} lần (${n >= need ? "đủ yêu cầu ✔" : "chưa đủ yêu cầu"}).` : "Tháng này được miễn bắt buộc, bạn vẫn có thể làm thử."),
+        h("p", {}, due ? `Tháng này bạn đã làm ${n} lần (${n >= need ? "đủ yêu cầu ✔" : "chưa đủ yêu cầu"}).` : (isQuarterEnd(d) ? "Tháng cuối quý: bắt buộc là kiểm tra quý và thu âm MSI. Bài ôn tập chỉ để luyện thêm." : "Tháng này được miễn bắt buộc, bạn vẫn có thể làm thử.")),
         h("div", { class: "hrow" }, btn("Bắt đầu ôn tập", "primary", () => runQuiz(REVIEW_KIND, `${mm(d)}/${d.getFullYear()} – Ôn tập: ${pack.title}`, pack)))]
         : h("p", { class: "muted" }, "Chưa có bài ôn tập.")));
 }
@@ -323,7 +324,8 @@ function reminderText() {
   const d = today(), win = testWindow(d), pack = currentReview(d), t = D.tests.find(x => x.quarter === win.quarter), a = [];
   if (pack && reviewDue(d.getFullYear(), d.getMonth() + 1) && reviewsThisMonth(d) < SCH.monthly_required) a.push("Tháng này bạn chưa làm bài ôn tập.");
   if (t && win.open && !testTaken(testTitle(t, d.getFullYear()))) a.push("📣 Đang mở kiểm tra quý!");
-  return a.length ? a.join(" ") : "Ôn tập mỗi tháng; kiểm tra cuối quý mở từ ngày 8 đến hết ngày 10.";
+  if (isQuarterEnd(d) && !a.length) a.push(`Tháng cuối quý: làm kiểm tra quý (ngày ${SCH.open_day}–${SCH.close_day}) và thu âm bản tin MSI.`);
+  return a.length ? a.join(" ") : "Mỗi tháng làm bài ôn tập. Tháng cuối quý: kiểm tra quý và thu âm bản tin MSI.";
 }
 const SHOW_PROGRAM = false;   // đặt true để hiện lại các ô học liệu (nghe cấp cứu, đánh vần, ...)
 function home() {
@@ -346,7 +348,7 @@ function home() {
       h("h1", {}, "Đào tạo", h("br"), "Khai thác viên PTR"),
       h("p", { class: "lead" }, "Ôn luyện SMCP về sự cố, cấp cứu và tai nạn trên biển · Đài TTDH Phan Thiết"),
       h("div", { class: "alert-line" }, h("i", { class: "bi bi-bell" }), rem),
-      h("div", { class: "cta" }, btn("Ôn tập", "primary", reviewPage), btn(tOpen ? "Kiểm tra quý · đang mở" : "Kiểm tra quý", tOpen ? "primary" : "", testPage), btn("Thu âm bản tin NAV", "", navPage)),
+      h("div", { class: "cta" }, btn("Ôn tập", "primary", reviewPage), btn(tOpen ? "Kiểm tra quý · đang mở" : "Kiểm tra quý", tOpen ? "primary" : "", testPage), btn("Thu âm bản tin MSI", isQuarterEnd(d0) ? "primary" : "", navPage)),
       h("a", { class: "scrollhint", href: "#prog", title: "Xem thêm", onclick: e => { e.preventDefault(); const t = document.getElementById("prog"); if (t) t.scrollIntoView({ behavior: "smooth" }); } }, h("i", { class: "bi bi-chevron-double-down" }))),
     h("div", { class: "sec", id: "prog" }, "Chương trình đào tạo"), program,
     h("div", { class: "hrow", style: "justify-content:space-between;margin-top:26px" }, h("span", { class: "hrow", style: "margin:0" }, btn("Đổi tên", "", () => { user = ""; store.set("me_user", ""); pickName(); }), btn("Báo cáo cả đài", "", reportPage)),

@@ -1,4 +1,4 @@
-/* Tiếng Anh Hàng Hải – bản web, phần 2: nội dung trực tuyến, thuyết trình, đề Word, thu âm NAV, báo cáo cả đài, quản trị. */
+/* Tiếng Anh Hàng Hải – bản web, phần 2: nội dung trực tuyến, thuyết trình, đề Word, thu âm MSI, báo cáo cả đài, quản trị. */
 "use strict";
 const DEFAULT_SCH = { test_months: [3, 6, 9, 12], open_day: 8, close_day: 10, mode: "schedule", monthly_required: 1, review_from: "2027-01", nav_required: true, nav_pass_percent: 80 };
 const LIVE_KEY = "me_live";
@@ -92,14 +92,30 @@ function examsPage() {
       h("a", { class: "btn btn-primary", href: "dethi/" + e.file, download: e.file }, h("i", { class: "bi bi-download" }), "Tải đề")))));
 }
 
-/* ---------------------------------------------------------------- thu âm NAV */
+/* ---------------------------------------------------------------- thu âm MSI */
 function navTitle(item) { const d = today(); return `${d.getFullYear()} Quý ${ROMAN[Math.floor(d.getMonth() / 3) + 1]} – ${item.title}`; }
+/* mỗi quý hệ thống chọn ngẫu nhiên một bản tin MSI (cả đài cùng một bản); các quý trong năm không trùng nhau */
+function msiOf(year, quarter) {
+  const items = (D.nav && D.nav.items) || []; if (!items.length) return null;
+  const idx = items.map((_, i) => i); let seed = (year * 2654435761) >>> 0;
+  const rnd = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
+  for (let i = idx.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [idx[i], idx[j]] = [idx[j], idx[i]]; }
+  return items[idx[(quarter - 1) % idx.length]];
+}
 function navPage() {
-  const items = (D.nav && D.nav.items) || [];
-  show(backBtn(home), h("h1", {}, "Thu âm bản tin NAV"),
-    h("p", { class: "muted" }, "Chọn bản tin, đọc rõ ràng và thu âm. Nghe lại rồi bấm Nộp bài. Người phụ trách sẽ chấm điểm riêng và đưa vào báo cáo quý."),
-    h("div", { class: "grid" }, items.map(it => h("button", { class: "card tile", onclick: () => navRecord(it) }, h("b", {}, it.title), h("span", { class: "muted" }, "Bấm để thu âm")))),
-    items.length ? "" : h("p", {}, "Chưa có bản tin nào."));
+  const d = today(), q = Math.floor(d.getMonth() / 3) + 1, item = msiOf(d.getFullYear(), q);
+  if (!item) return show(backBtn(home), h("h1", {}, "Thu âm bản tin MSI"), h("p", {}, "Chưa có bản tin nào."));
+  if (!isQuarterEnd(d)) {
+    const nm = (SCH.test_months || []).slice().sort((x, y) => x - y).find(m => m > d.getMonth() + 1) || (SCH.test_months || [3])[0];
+    return show(backBtn(home), h("h1", {}, "Thu âm bản tin MSI"), h("div", { class: "card" }, h("h2", { style: "margin-top:0" }, "Chưa đến tháng thu âm"),
+      h("p", {}, `Bản tin MSI chỉ thu âm vào tháng cuối quý (tháng ${(SCH.test_months || []).join(", ")}). Lần tới: tháng ${nm}.`), h("p", { class: "muted" }, "Trong các tháng khác, hãy làm bài ôn tập hằng tháng.")));
+  }
+  const title = navTitle(item), done = store.get("me_hist_" + user, []).filter(r => r.kind === "Thu âm NAV" && r.title === title);
+  show(backBtn(home), h("h1", {}, "Thu âm bản tin MSI"),
+    h("p", { class: "muted" }, "Đọc rõ ràng bản tin MSI của quý, thu âm, nghe lại rồi bấm Nộp bài. Người phụ trách chấm điểm riêng và đưa vào báo cáo quý."),
+    h("div", { class: "card" }, h("h2", { style: "margin-top:0" }, `Bản tin quý ${ROMAN[q]}/${d.getFullYear()}`), h("p", {}, item.title),
+      done.length ? h("p", { class: "pass" }, `Bạn đã nộp ${done.length} bản thu (gần nhất ${done[done.length - 1].time}). Có thể nộp lại nếu cần.`) : "",
+      h("div", { class: "hrow" }, btn(done.length ? "Thu âm lại" : "Bắt đầu thu âm", "primary", () => navRecord(item)))));
 }
 function navRecord(item) {
   const title = navTitle(item), type = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"].find(t => window.MediaRecorder && MediaRecorder.isTypeSupported(t)) || "";
@@ -132,7 +148,7 @@ function navRecord(item) {
       out.replaceChildren(banner(true, "Đã nộp bài thu âm", "Người phụ trách sẽ chấm điểm và bổ sung vào báo cáo quý.")); bSend.hidden = true; bRe.hidden = true; status.textContent = "";
     } catch (e) {
       out.replaceChildren(banner(false, "Chưa gửi được", String(e.message || e) + " Bạn bấm Nộp bài lại hoặc tải bản thu về máy để gửi qua cách khác."),
-        h("a", { class: "btn btn-outline-secondary", href: URL.createObjectURL(blob), download: "NAV_" + user.replace(/\s+/g, "_") + ".webm" }, "⬇ Tải bản thu về máy"));
+        h("a", { class: "btn btn-outline-secondary", href: URL.createObjectURL(blob), download: "MSI_" + user.replace(/\s+/g, "_") + ".webm" }, "⬇ Tải bản thu về máy"));
       bSend.disabled = false;
     } finally { sending = false; }
   }
@@ -164,8 +180,8 @@ function summarize(records, year, quarter) {
     const navSub = navs.some(r => r.total !== 100), navOk = nav && nav.correct >= SCH.nav_pass_percent;
     let verdict;
     if (!test) verdict = "Chưa làm kiểm tra"; else if (!test.passed) verdict = "Chưa đạt kiểm tra";
-    else if (SCH.nav_required && !nav) verdict = navSub ? "Chờ chấm NAV" : "Chưa thu âm NAV";
-    else if (SCH.nav_required && !navOk) verdict = "Chưa đạt NAV"; else verdict = "Đạt";
+    else if (SCH.nav_required && !nav) verdict = navSub ? "Chờ chấm MSI" : "Chưa thu âm MSI";
+    else if (SCH.nav_required && !navOk) verdict = "Chưa đạt MSI"; else verdict = "Đạt";
     const passedTitles = new Set(u.recs.filter(r => r.passed === true).map(r => r.title));
     const need = [...new Set(u.recs.filter(r => r.passed === false && ![REVIEW_KIND, TEST_KIND, "Thu âm NAV"].includes(r.kind) && !passedTitles.has(r.title)).map(r => r.title))];
     rows.push({ name: u.name, rv, reviewsOk, months: dueM.length, testPct: test && test.total ? Math.round(100 * test.correct / test.total) : null,
@@ -176,7 +192,7 @@ function summarize(records, year, quarter) {
 }
 function summaryTable(rows, quarter) {
   const months = [1, 2, 3].map(i => (quarter - 1) * 3 + i);
-  return { head: ["Khai thác viên", ...months.map(m => `Ôn tập T${m}`), "Ôn tập đủ", "Kiểm tra quý (%)", "Kết quả kiểm tra", "Điểm NAV", "Kết luận", "Bài luyện chưa đạt"],
+  return { head: ["Khai thác viên", ...months.map(m => `Ôn tập T${m}`), "Ôn tập đủ", "Kiểm tra quý (%)", "Kết quả kiểm tra", "Điểm MSI", "Kết luận", "Bài luyện chưa đạt"],
     body: rows.map(r => [r.name, ...months.map(m => r.rv[m]), `${r.reviewsOk}/${r.months}`, r.testPct == null ? "" : r.testPct, r.testPassed == null ? "" : r.testPassed ? "Đạt" : "Chưa đạt",
       r.navScore == null ? "" : r.navScore, r.verdict, r.need.join("; ")]) };
 }
@@ -203,7 +219,7 @@ function reportPage() {
   const load = async () => { holder.replaceChildren(h("p", { class: "muted" }, "Đang tải…")); try { recs = await fetchResults(key()); paint(); }
     catch (e) { if (String(e.message).startsWith("Sai")) { store.set("me_viewkey", ""); } holder.replaceChildren(banner(false, "Không xem được", e.message), btn("Nhập lại mã", "", reportPage)); } };
   qs.onchange = yr.onchange = paint;
-  show(backBtn(home), h("h1", {}, "Báo cáo cả đài"), h("p", { class: "muted" }, "Gộp ôn tập tháng, kiểm tra quý và điểm NAV (do người phụ trách chấm riêng)."),
+  show(backBtn(home), h("h1", {}, "Báo cáo cả đài"), h("p", { class: "muted" }, "Gộp ôn tập tháng, kiểm tra quý và điểm MSI (do người phụ trách chấm riêng)."),
     h("div", { class: "hrow" }, yr, qs, btn("⟳ Tải lại", "", load), btn("⬇ Xuất CSV (Excel)", "", () => { const q = +qs.value, t = summaryTable(rows, q);
       downloadText(`baocao_${yr.value}_Q${q}.csv`, [t.head, ...t.body].map(r => r.map(csvCell).join(",")).join("\r\n"), "text/csv"); }), btn("🖨 In / Lưu PDF", "", () => window.print())), holder);
   load();
@@ -234,15 +250,15 @@ function adminPage() {
   const t = (ic, title, d, fn) => h("button", { class: "card tile", onclick: fn }, h("div", { class: "ic" }, h("i", { class: "bi " + ic })), h("b", {}, title), h("span", { class: "muted" }, d));
   show(backBtn(home), h("h1", {}, "Quản trị"), h("p", { class: "muted" }, "Sửa xong bấm Lưu: nội dung lên Google Drive và các máy khai thác viên tự nhận bản mới lần mở web tới, không cần upload GitHub."),
     h("div", { class: "grid" },
-      t("bi-bar-chart-line", "Báo cáo quý", "Ôn tập, kiểm tra, NAV; xuất CSV, in.", reportPage),
+      t("bi-bar-chart-line", "Báo cáo quý", "Ôn tập, kiểm tra, MSI; xuất CSV, in.", reportPage),
       t("bi-bug", "Báo lỗi từ khai thác viên", "Xem các báo lỗi, góp ý đã gửi về.", adminBugs),
-      t("bi-mic", "Chấm bản thu NAV", "Nghe bản thu, cho điểm, ghi nhận xét.", adminNav),
-      t("bi-calendar-event", "Lịch kiểm tra", "Ngày mở/đóng, số lần ôn tập, điểm đạt NAV.", editSchedule),
+      t("bi-mic", "Chấm bản thu MSI", "Nghe bản thu, cho điểm, ghi nhận xét.", adminNav),
+      t("bi-calendar-event", "Lịch kiểm tra", "Ngày mở/đóng, số lần ôn tập, điểm đạt MSI.", editSchedule),
       t("bi-arrow-repeat", "Bài ôn tập tháng", "Thêm/sửa các bài ôn ngắn.", () => editPacks()),
       t("bi-ui-checks", "Đề kiểm tra quý", "Đề tự chấm cho Quý I–IV.", () => editTests()),
       t("bi-link-45deg", "Bộ thuật ngữ SMCP", "Bộ nối từ và câu đặt từ.", () => editTermsets()),
       t("bi-chat-dots", "Tiếng Anh giao tiếp", "Chủ đề, từ vựng, mẫu câu, hội thoại.", () => editDaily()),
-      t("bi-file-text", "Bản tin NAV", "Nội dung bản tin để khai thác viên đọc.", () => editNav()),
+      t("bi-file-text", "Bản tin MSI", "Nội dung bản tin để khai thác viên đọc.", () => editNav()),
       t("bi-easel", "Thuyết trình", "Thêm/sửa slide.", () => editSlides()),
       t("bi-people", "Danh sách khai thác viên", "Để báo cáo hiện cả người chưa làm bài.", editRoster),
       t("bi-braces", "Nghe cấp cứu (nâng cao)", "Sửa trực tiếp dữ liệu JSON.", () => editRaw("distress", "Nghe cấp cứu")),
@@ -356,7 +372,7 @@ function editDaily() {
     blank: () => ({ id: "", title: "", title_en: "", terms: [], phrases: [], dialogue: [], sentences: [], pass_percent: 80 }) });
 }
 function editNav() {
-  listEditor({ title: "Bản tin NAV", section: "nav", intro: "Bản tin để khai thác viên đọc và thu âm. Hãy thay bản mẫu bằng bản tin NAV thật của đài.",
+  listEditor({ title: "Bản tin MSI", section: "nav", intro: "Bản tin để khai thác viên đọc và thu âm. Hãy thay bản mẫu bằng bản tin MSI thật của đài.",
     get: () => (D.nav || {}).items || [], pack: items => ({ ...(D.nav || {}), items }), label: n => n.title,
     schema: [{ key: "title", label: "Tên bản tin" }, { key: "text", label: "Nội dung cần đọc", type: "text", rows: 12 }],
     toForm: n => ({ title: n.title, text: n.text }), fromForm: (v, old) => ({ ...old, title: v.title, text: v.text }),
@@ -382,7 +398,7 @@ function editSchedule() {
   const fb = buildFields([
     { key: "mode", label: "Chế độ", type: "select", choices: [["schedule", "Theo lịch (mở đúng ngày)"], ["open", "Luôn mở (để thử)"], ["closed", "Đóng"]], help: "Đổi chế độ ở đây chỉ ảnh hưởng nút trên web; máy chủ dùng TEST_MODE trong Code.gs." },
     { key: "months", label: "Các tháng có kiểm tra quý", help: "Ví dụ: 3, 6, 9, 12" }, { key: "open_day", label: "Mở từ ngày", type: "num" }, { key: "close_day", label: "Đến hết ngày", type: "num" },
-    { key: "monthly_required", label: "Số lần ôn tập tối thiểu mỗi tháng", type: "num" }, { key: "nav_required", label: "Báo cáo yêu cầu có điểm NAV mới kết luận Đạt", type: "check" }, { key: "nav_pass_percent", label: "Điểm đạt phần NAV (%)", type: "num" }],
+    { key: "monthly_required", label: "Số lần ôn tập tối thiểu mỗi tháng", type: "num" }, { key: "nav_required", label: "Báo cáo yêu cầu có điểm MSI mới kết luận Đạt", type: "check" }, { key: "nav_pass_percent", label: "Điểm đạt phần MSI (%)", type: "num" }],
     { ...s, months: s.test_months.join(", ") });
   const save = async () => {
     const v = fb.values(), ms = [...new Set(v.months.split(/[ ,]+/).filter(Boolean).map(Number))].sort((a, b) => a - b);
@@ -408,10 +424,10 @@ function editRaw(section, title) {
     h("div", { class: "card" }, ta, h("div", { class: "hrow" }, btn("💾 Lưu", "primary", save))), msg);
 }
 
-/* chấm bản thu NAV */
+/* chấm bản thu MSI */
 async function adminNav() {
-  show(backBtn(adminPage), h("h1", {}, "Chấm bản thu NAV"), h("p", { class: "muted" }, "Đang tải…"));
-  let recs; try { recs = await fetchResults(adminKey()); } catch (e) { return show(backBtn(adminPage), h("h1", {}, "Chấm bản thu NAV"), banner(false, "Không tải được", e.message)); }
+  show(backBtn(adminPage), h("h1", {}, "Chấm bản thu MSI"), h("p", { class: "muted" }, "Đang tải…"));
+  let recs; try { recs = await fetchResults(adminKey()); } catch (e) { return show(backBtn(adminPage), h("h1", {}, "Chấm bản thu MSI"), banner(false, "Không tải được", e.message)); }
   const navs = recs.filter(r => r.kind === "Thu âm NAV"), graded = new Map();
   navs.filter(r => +r.total === 100).sort((a, b) => String(a.time).localeCompare(String(b.time))).forEach(r => graded.set(normName(r.name) + "|" + r.title, r));
   const subs = navs.filter(r => +r.total !== 100).sort((a, b) => String(b.time).localeCompare(String(a.time)));
@@ -427,7 +443,7 @@ async function adminNav() {
       catch (e) { st.className = "fail"; st.textContent = "✘ " + e.message; } };
     return h("div", { class: "card", style: "margin:10px 0" }, h("b", {}, r.name), ` · ${r.time}`, h("div", { class: "muted" }, r.title), h("div", { class: "hrow" }, btn("▶ Nghe bản thu", "", listen), score, note, btn("Lưu điểm", "primary", grade)), slot, st);
   });
-  show(backBtn(adminPage), h("h1", {}, "Chấm bản thu NAV"), h("p", { class: "muted" }, `Điểm đạt: từ ${passPct}/100. Điểm sẽ vào báo cáo quý ngay.`), cards.length ? cards : h("p", {}, "Chưa có bản thu nào."));
+  show(backBtn(adminPage), h("h1", {}, "Chấm bản thu MSI"), h("p", { class: "muted" }, `Điểm đạt: từ ${passPct}/100. Điểm sẽ vào báo cáo quý ngay.`), cards.length ? cards : h("p", {}, "Chưa có bản thu nào."));
 }
 
 /* ---------------------------------------------------------------- khởi động */
